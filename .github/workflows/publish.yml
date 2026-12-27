@@ -21,12 +21,16 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check the catalog
+      - name: Check the catalogs
         run: |
-          jq -e 'all(.[]; .id and .collection and .title and .format and .companies)' site/marvel_catalog.json
-          jq -e '(map(.id) | length) == (map(.id) | unique | length)' site/marvel_catalog.json
-          jq -e 'all(.[] | select(.collection != "Announced"); .year and .minutes)' site/marvel_catalog.json
-          jq -e 'all(.[] | select(.collection != "Announced" and (.seasons // 1) > 1); (.seasonMinutes | length) == .seasons and (.seasonMinutes | add) == .minutes)' site/marvel_catalog.json
+          for catalog in site/catalogs/*.json; do
+            echo "$catalog"
+            jq -e 'all(.[]; .id and .collection and .title and .format and .companies)' "$catalog"
+            jq -e 'all(.[] | select(.collection != "Announced"); .year and .minutes)' "$catalog"
+            jq -e 'all(.[] | select(.collection != "Announced" and (.seasons // 1) > 1); (.seasonMinutes | length) == .seasons and (.seasonMinutes | add) == .minutes)' "$catalog"
+          done
+          # Progress in every list is saved under the title's id, so ids must be unique across all catalogs.
+          jq -es 'add | (map(.id) | length) == (map(.id) | unique | length)' site/catalogs/*.json
       # Browsers keep files for ten minutes. A new address per version stops them mixing old and new files.
       - name: Add the version to file addresses
         run: |

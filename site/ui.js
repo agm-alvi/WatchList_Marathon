@@ -42,15 +42,30 @@ export function describeProgress({ status, seasonsDone }) {
   return status === "In progress" && done ? `${status}, ${done} of ${seasonsDone.length} seasons` : status;
 }
 
-/** Counts the titles in a group that a person has finished, and their hours, including single seasons. */
-export function measure(group, statuses) {
-  const each = group.map((title) => progress(title, statuses));
-  return {
-    count: group.length,
-    watched: each.filter(({ status }) => status === "Watched").length,
-    hours: each.reduce((sum, { hours }) => sum + hours, 0),
-  };
+/** Adds up progress: how many titles are finished, and their hours, including single seasons. */
+export const sumProgress = (each) => ({
+  count: each.length,
+  watched: each.filter(({ status }) => status === "Watched").length,
+  hours: each.reduce((sum, { hours }) => sum + (hours ?? 0), 0),
+});
+
+/** Adds up how far a person got with a group of titles, from their saved statuses. */
+export const measure = (group, statuses) => sumProgress(group.map((title) => progress(title, statuses)));
+
+/** Puts progress on an element, for style.css to draw. */
+export function showProgress(node, { status, percent }) {
+  node.dataset.status = status;
+  node.style.setProperty("--done", `${percent}%`);
+  return node;
 }
+
+/** The categories of some titles, in the order they first appear. */
+export const collectionsOf = (titles) => [...new Set(titles.map((title) => title.collection))];
+
+// Parts of the tables that show watched amounts.
+export const columnHeading = (textContent, className = "") => element("th", { scope: "col", textContent, className });
+export const amountCell = (text, detail) =>
+  element("td", { className: "amount" }, text, element("span", { textContent: detail }));
 
 let toastTimer;
 export function toast(message, undo) {

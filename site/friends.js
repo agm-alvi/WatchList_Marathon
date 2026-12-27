@@ -1,6 +1,9 @@
 // The Friends page, the compare page and the notification box.
 import * as backend from "./backend.js";
-import { $, describeProgress, element, formatDuration, measure, placePopover, progress, toast } from "./ui.js";
+import {
+  $, amountCell, collectionsOf, columnHeading, describeProgress, element, formatDuration, measure, placePopover,
+  progress, showProgress, toast,
+} from "./ui.js";
 
 let user = null;
 let titles = []; // Released titles only.
@@ -10,7 +13,7 @@ let friendships = []; // Requests in both directions, and friends.
 let lists = new Map(); // Friend's uid to { statuses, finished }, or null while loading.
 let stops = new Map(); // Friend's uid to the function that stops watching their list.
 let stopWatching = [];
-let seen = null; // When the notifications were last opened. Undefined until known.
+let seen; // When the notifications were last opened. Undefined until known.
 let results = null; // People found by the last search, or null before searching.
 let compared = null; // Uid of the friend on the compare page.
 let filter = "all";
@@ -161,7 +164,7 @@ function removeButton(friend) {
 
 // ---------- Compare page ----------
 
-export function openCompare(uid) {
+function openCompare(uid) {
   compared = uid;
   filter = "all";
   $("compare-category").value = "";
@@ -183,25 +186,32 @@ function renderCompare() {
   $("compare-loading").hidden = Boolean(list);
   if (!list) return;
 
-  const names = [...new Set(titles.map((title) => title.collection))];
+  const names = collectionsOf(titles);
   const theirs = list.statuses;
   const firstName = friend.name.split(" ")[0]; // Where space is short.
 
-  const amount = ({ watched, count, hours }) => element("td", { className: "amount" },
-    `${watched}/${count}`, element("span", { textContent: formatDuration(hours) }));
-  const heading = (textContent, className = "") => element("th", { scope: "col", textContent, className });
-  const totals = (label, group) => element("tr", {},
-    element("th", { scope: "row", textContent: label }), amount(measure(group, mine)), amount(measure(group, theirs)));
-  $("compare-totals").replaceChildren(
-    element("thead", {}, element("tr", {}, heading("Watched"), heading("You", "amount"), heading(firstName, "amount"))),
-    element("tbody", {}, totals("Everything", titles),
-      ...names.map((name) => totals(name, titles.filter((title) => title.collection === name)))));
-
+  renderCompareTotals(names, theirs, firstName);
   const select = $("compare-category");
   if (select.options.length !== names.length + 1) {
     select.replaceChildren(new Option("All categories", ""), ...names.map((name) => new Option(name)));
   }
   const group = titles.filter((title) => !select.value || title.collection === select.value);
+  renderCompareList(renderCompareFilters(group, theirs, firstName), theirs, friend.name, firstName);
+}
+
+function renderCompareTotals(names, theirs, firstName) {
+  const amount = ({ watched, count, hours }) => amountCell(`${watched}/${count}`, formatDuration(hours));
+  const totals = (label, group) => element("tr", {},
+    element("th", { scope: "row", textContent: label }), amount(measure(group, mine)), amount(measure(group, theirs)));
+  $("compare-totals").replaceChildren(
+    element("thead", {}, element("tr", {},
+      columnHeading("Watched"), columnHeading("You", "amount"), columnHeading(firstName, "amount"))),
+    element("tbody", {}, totals("Everything", titles),
+      ...names.map((name) => totals(name, titles.filter((title) => title.collection === name)))));
+}
+
+/** Draws the filter buttons with their counts. Returns the titles that match the chosen one. */
+function renderCompareFilters(group, theirs, firstName) {
   const saw = (statuses, title) => progress(title, statuses).status === "Watched";
   const filters = {
     all: ["All", () => true],
@@ -217,28 +227,24 @@ function renderCompare() {
       renderCompare();
     }, { value, ariaPressed: String(value === filter) })));
   if (focused) $("compare-filters").querySelector(`[value="${focused}"]`)?.focus();
+  return group.filter(filters[filter][1]);
+}
 
+function renderCompareList(visible, theirs, friendName, firstName) {
   const mark = (who, title, statuses) => {
     const reached = progress(title, statuses);
     const label = `${who}: ${describeProgress(reached)}`;
-    const cell = element("span", { className: "mark", role: "img", ariaLabel: label, title: label });
-    cell.dataset.status = reached.status;
-    cell.style.setProperty("--done", `${reached.percent}%`);
-    return cell;
+    return showProgress(element("span", { className: "mark", role: "img", ariaLabel: label, title: label }), reached);
   };
-  const visible = group.filter(filters[filter][1]);
   $("compare-empty").hidden = visible.length > 0;
-  $("compare-list").replaceChildren(...names.flatMap((name) => {
-    const rows = visible.filter((title) => title.collection === name);
-    return rows.length ? [
-      element("div", { className: "compare-head" }, element("h3", { textContent: name }),
-        element("span", { textContent: "You" }), element("span", { textContent: firstName })),
-      element("ul", {}, ...rows.map((title) => element("li", {},
-        element("div", { className: "compare-name" }, element("b", { textContent: title.title }),
-          element("span", { textContent: `${title.year}, ${formatDuration(title.runtime)}` })),
-        mark("You", title, mine), mark(friend.name, title, theirs)))),
-    ] : [];
-  }));
+  $("compare-list").replaceChildren(...collectionsOf(visible).flatMap((name) => [
+    element("div", { className: "compare-head" }, element("h3", { textContent: name }),
+      element("span", { textContent: "You" }), element("span", { textContent: firstName })),
+    element("ul", {}, ...visible.filter((title) => title.collection === name).map((title) => element("li", {},
+      element("div", { className: "compare-name" }, element("b", { textContent: title.title }),
+        element("span", { textContent: `${title.year}, ${formatDuration(title.runtime)}` })),
+      mark("You", title, mine), mark(friendName, title, theirs)))),
+  ]));
 }
 
 // ---------- Notifications ----------

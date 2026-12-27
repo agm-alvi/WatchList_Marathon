@@ -4,7 +4,7 @@ Track which films, shows and specials you have watched, and how many hours that 
 Based on `Marvel_Watch_Tracker.xlsx`.
 
 - **Site:** plain HTML, CSS and JavaScript in `site`, published by GitHub Pages. There is no server and no build step.
-- **Titles:** `site/marvel_catalog.json`. Edit it on GitHub and the site updates within a few minutes.
+- **Titles:** `site/catalogs`, one file per list. Marvel is `marvel_catalog.json`. Edit it on GitHub and the site updates within a few minutes.
 - **Accounts and progress:** Firebase Authentication and Firestore. `firestore.rules` decides who can read and write what.
   **Pushing to GitHub does not publish it.** After changing it, paste it into the Firebase console again (step 5 below), before pushing the site.
 
@@ -48,7 +48,9 @@ They see **All users** in the menu under their name after refreshing the site. T
 
 ## Update the catalog
 
-Every title needs a unique `id`. Progress is stored under it, so **never change the `id` of a title that is already out**.
+Catalogs are in `site/catalogs`. Put the file for any new list there too; the publish step checks every file in it.
+
+Every title needs an `id` that no other title in any catalog has. Progress is stored under it, so **never change the `id` of a title that is already out**.
 Everything else can be edited freely. The publish step checks the file and stops if something is missing.
 
 - **New season:** change the show's `seasons` and `minutes`, the total length of all episodes, and add the season's

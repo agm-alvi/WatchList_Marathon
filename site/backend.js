@@ -37,6 +37,8 @@ if (isConfigured) {
 
 const userDoc = (uid) => doc(db, "users", uid);
 
+// ---------- Accounts ----------
+
 /** Calls back with the signed-in user, or null, now and whenever it changes. */
 export function onUser(callback) {
   let latest = 0;
@@ -115,6 +117,7 @@ export async function register(name, email, password) {
 
 export const logIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
 export const logInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+export const logOut = () => signOut(auth);
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 export const resendVerification = () => sendEmailVerification(auth.currentUser);
 
@@ -124,13 +127,17 @@ export function verifyWithGoogle() {
   google.setCustomParameters({ login_hint: auth.currentUser.email });
   return signInWithPopup(auth, google);
 }
-export const logOut = () => signOut(auth);
 
 export async function changePassword(current, next) {
   const user = auth.currentUser;
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
   await updatePassword(user, next);
 }
+
+// ---------- Watchlists ----------
+
+const toDates = (times = {}) =>
+  Object.fromEntries(Object.entries(times).filter(([, time]) => time?.toDate).map(([id, time]) => [id, time.toDate()]));
 
 /**
  * Calls back with a user's statuses and finish times, now and after every change, including changes from other
@@ -156,8 +163,6 @@ export function saveStatuses(uid, statuses) {
 // ---------- Friends ----------
 
 const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
-const toDates = (times = {}) =>
-  Object.fromEntries(Object.entries(times).filter(([, time]) => time?.toDate).map(([id, time]) => [id, time.toDate()]));
 
 /** Finds people by exact email, or by the start of any word in their name. Returns [{ uid, name }]. */
 export async function searchUsers(text, ownUid) {
@@ -214,6 +219,8 @@ export const acceptFriend = (uid, otherUid) =>
 /** Cancels a request, declines one, or ends a friendship. */
 export const removeFriend = (uid, otherUid) => deleteDoc(doc(db, "friendships", pairId(uid, otherUid)));
 
+// ---------- Notifications ----------
+
 export const watchSeen = (uid, onChange) =>
   onSnapshot(doc(db, "private", uid), (snapshot) =>
     onChange(snapshot.data({ serverTimestamps: "estimate" })?.seen?.toDate() ?? null), console.error);
@@ -235,6 +242,8 @@ export async function listUsers() {
     };
   });
 }
+
+// ---------- Errors ----------
 
 const MESSAGES = {
   "auth/invalid-credential": "Email or password is incorrect.",

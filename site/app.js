@@ -1,14 +1,21 @@
+// Starts the site, switches between pages, and runs the dashboard and the Marvel list.
+import { renderUsers } from "./admin.js";
+import { openPasswordDialog, resetLogin, showLogin } from "./auth.js";
 import * as backend from "./backend.js";
 import { refreshFriends, startFriends, stopFriends } from "./friends.js";
 import {
-  $, describeProgress, element, formatDuration, hideToast, measure, placePopover, progress, seasonKey, toast,
+  $, collectionsOf, describeProgress, element, formatDuration, hideToast, placePopover, progress, seasonKey,
+  showProgress, sumProgress, toast,
 } from "./ui.js";
 
 const ANNOUNCED = "Announced"; // Not out yet: shown with a release date, left out of totals.
+const isReleased = (title) => title.collection !== ANNOUNCED;
+const dateOf = (title) => (isReleased(title) ? title.year : title.release);
+
 // Label, value to sort by, and direction. The catalog is loaded oldest first.
 const SORTS = {
-  "year-asc": ["Oldest first", (title) => (isReleased(title) ? title.year : title.release), 1],
-  "year-desc": ["Newest first", (title) => (isReleased(title) ? title.year : title.release), -1],
+  "year-asc": ["Oldest first", dateOf, 1],
+  "year-desc": ["Newest first", dateOf, -1],
   "name-asc": ["Name A to Z", (title) => title.title, 1],
   "name-desc": ["Name Z to A", (title) => title.title, -1],
   "length-asc": ["Shortest first", (title) => title.runtime, 1],
@@ -16,20 +23,20 @@ const SORTS = {
 };
 
 let titles = [];
+let released = []; // Titles that are out.
 let user = null;
 let stopWatching = () => {};
 let collection = ""; // Selected tab. Empty means all.
 let status = ""; // Selected status filter. Empty means any.
-let registering = false;
 
 // ---------- Catalog ----------
 
 /** Loads marvel_catalog.json. Categories keep their order in the file; titles inside each are sorted by year. */
 async function loadCatalog() {
-  const response = await fetch("marvel_catalog.json");
+  const response = await fetch("catalogs/marvel_catalog.json");
   if (!response.ok) throw new Error(`marvel_catalog.json: ${response.status}`);
   const entries = await response.json();
-  const order = [...new Set(entries.map((entry) => entry.collection))];
+  const order = collectionsOf(entries);
   return entries
     .map((entry) => ({
       ...entry,
@@ -44,7 +51,7 @@ async function loadCatalog() {
 
 function applyStatuses(statuses) {
   let changed = false;
-  for (const title of titles.filter(isReleased)) {
+  for (const title of released) {
     const next = progress(title, statuses);
     if (title.status === next.status && String(title.seasonsDone) === String(next.seasonsDone)) continue;
     Object.assign(title, next);
@@ -65,106 +72,23 @@ function saveStatus(title, value, seasonsDone = []) {
     .catch((error) => toast(`${title.title} was not saved. ${backend.describeError(error)}`));
 }
 
-// ---------- Log in ----------
+// ---------- Logging in and out ----------
 
-function showAuth(message = "") {
+function closeTracker(message) {
   stopWatching();
   stopFriends();
   user = null;
   $("list").replaceChildren();
-  $("password-dialog").close();
   hideToast();
   $("tracker").hidden = true;
   history.replaceState(null, "", location.pathname + location.search); // The next login starts at the dashboard.
-  $("auth").hidden = false;
-  $("auth-error").textContent = message;
+  showLogin(message);
 }
-
-function setRegistering(value) {
-  registering = value;
-  const action = value ? "Create account" : "Log in";
-  $("auth-title").textContent = action;
-  $("auth-submit").textContent = action;
-  $("auth-toggle").textContent = value ? "Already have an account? Log in" : "New here? Create an account";
-  $("auth-hint").hidden = $("auth-name").hidden = !value;
-  $("auth-form").displayName.disabled = !value;
-  $("auth-form").password.minLength = value ? 8 : 0;
-  $("auth-form").password.autocomplete = value ? "new-password" : "current-password";
-  $("auth-reset").hidden = value;
-  showAuthMessage();
-}
-
-function showAuthMessage(error = "", info = "") {
-  $("auth-error").textContent = error;
-  $("auth-info").textContent = info;
-}
-
-/** Runs one log in action with the buttons locked. onUser below opens the tracker when it succeeds. */
-async function attempt(action) {
-  showAuthMessage();
-  const buttons = $("auth-form").querySelectorAll("button");
-  for (const button of buttons) button.disabled = true;
-  try {
-    await action();
-  } catch (error) {
-    showAuthMessage(backend.describeError(error));
-  } finally {
-    for (const button of buttons) button.disabled = false;
-  }
-}
-
-$("auth-toggle").onclick = () => setRegistering(!registering);
-$("show-password").onchange = (event) => {
-  $("auth-form").password.type = event.target.checked ? "text" : "password";
-};
-$("auth-google").onclick = () => attempt(backend.logInWithGoogle);
-$("auth-form").onsubmit = (event) => {
-  event.preventDefault();
-  const { displayName, email, password } = event.target;
-  if (registering && password.value.length < 8) return showAuthMessage("Use at least 8 characters for the password.");
-  attempt(() => (registering
-    ? backend.register(displayName.value.trim() || email.value.split("@")[0], email.value.trim(), password.value)
-    : backend.logIn(email.value.trim(), password.value)));
-};
-$("auth-reset").onclick = () => {
-  const { email } = $("auth-form");
-  if (!email.reportValidity()) return;
-  attempt(async () => {
-    await backend.resetPassword(email.value.trim());
-    showAuthMessage("", "If that email has an account, a reset link is on its way. Check your spam folder too.");
-  });
-};
-
-$("logout").onclick = () => backend.logOut().catch((error) => toast(backend.describeError(error)));
-
-$("open-password").onclick = () => {
-  $("password-form").reset();
-  $("password-form").username.value = user.email;
-  $("password-error").textContent = "";
-  $("password-dialog").showModal();
-};
-$("password-cancel").onclick = () => $("password-dialog").close();
-$("password-form").onsubmit = async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  $("password-error").textContent = "";
-  try {
-    await backend.changePassword(form.current.value, form.new.value);
-    $("password-dialog").close();
-    toast("Password changed.");
-  } catch (error) {
-    $("password-error").textContent = error.code === "auth/invalid-credential" || error.code === "auth/wrong-password"
-      ? "Current password is incorrect."
-      : backend.describeError(error);
-  }
-};
 
 function openTracker(profile) {
   stopWatching();
   user = profile;
-  $("auth-form").reset();
-  $("auth-form").password.type = "password";
-  setRegistering(false);
+  resetLogin();
   resetView();
   $("username").textContent = user.name;
   $("open-password").hidden = !user.hasPassword;
@@ -180,13 +104,18 @@ function openTracker(profile) {
       $("tracker").hidden = false;
       fillCompanies();
       render();
-      startFriends(user, titles.filter(isReleased), statuses, showView);
+      startFriends(user, released, statuses, showView);
     } else if (changed) {
       renderProgress();
       refreshFriends(statuses);
     }
-  }, (error) => showAuth(backend.describeError(error)));
+  }, (error) => closeTracker(backend.describeError(error)));
 }
+
+$("open-password").onclick = () => openPasswordDialog(user.email);
+$("logout").onclick = () => backend.logOut().catch((error) => toast(backend.describeError(error)));
+
+// ---------- Pages ----------
 
 const VIEWS = ["dashboard", "marvel", "friends", "compare", "admin"];
 
@@ -222,59 +151,23 @@ $("marvel-banner").onclick = (event) => {
 $("open-dashboard").onclick = () => showView("dashboard");
 $("open-friends").onclick = () => showView("friends");
 placePopover($("menu"), $("open-menu"));
+$("open-admin").onclick = async () => {
+  try {
+    renderUsers(await backend.listUsers(), released);
+    showView("admin");
+  } catch (error) {
+    toast(backend.describeError(error));
+  }
+};
 $("menu").onclick = () => $("menu").hidePopover();
 
 // ---------- Dashboard ----------
 
 /** The banner shows how far the user is, with one square per title. */
 function renderBanner() {
-  const group = titles.filter(isReleased);
-  const total = totals(group);
-  $("marvel-total").textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.watchedHours)}`;
-  $("marvel-squares").replaceChildren(...group.map((title) => {
-    const square = element("i");
-    square.dataset.status = title.status;
-    return square;
-  }));
-}
-
-// ---------- Admin ----------
-
-$("open-admin").onclick = async () => {
-  try {
-    renderUsers(await backend.listUsers());
-    showView("admin");
-  } catch (error) {
-    toast(backend.describeError(error));
-  }
-};
-
-function renderUsers(users) {
-  const released = titles.filter(isReleased);
-  const names = [...new Set(released.map((title) => title.collection))];
-  const rows = users
-    .map((person) => ({
-      ...person,
-      total: measure(released, person.statuses),
-      categories: names.map((name) => measure(released.filter((title) => title.collection === name), person.statuses)),
-    }))
-    .sort((a, b) => b.total.hours - a.total.hours || a.name.localeCompare(b.name));
-  $("admin-summary").textContent = `${rows.length} ${rows.length === 1 ? "user" : "users"}`;
-
-  const date = (value) => value?.toLocaleDateString(undefined, { dateStyle: "medium" }) ?? "";
-  const amount = ({ hours, watched, count }) => element("td", { className: "amount" },
-    formatDuration(hours), element("span", { textContent: `${watched}/${count}` }));
-  const heading = (text, className = "") => element("th", { scope: "col", textContent: text, className });
-
-  $("users").replaceChildren(
-    element("thead", {}, element("tr", {}, heading("User"), heading("Total", "amount"),
-      ...names.map((name) => heading(name, "amount")), heading("Joined"), heading("Last update"))),
-    element("tbody", {}, ...rows.map((person) => element("tr", {},
-      element("th", { scope: "row" }, person.name, element("span", { textContent: person.email })),
-      amount(person.total),
-      ...person.categories.map(amount),
-      element("td", { textContent: date(person.joined) }),
-      element("td", { textContent: date(person.updated) })))));
+  const total = sumProgress(released);
+  $("marvel-total").textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
+  $("marvel-squares").replaceChildren(...released.map((title) => showProgress(element("i"), title)));
 }
 
 // ---------- Marvel list ----------
@@ -291,22 +184,7 @@ function fillCompanies() {
   select.value = chosen;
 }
 
-const collections = () => [...new Set(titles.map((title) => title.collection))];
-const isReleased = (title) => title.collection !== ANNOUNCED;
 const inTab = (title) => !collection || title.collection === collection;
-
-function totals(group) {
-  const sum = (items) => items.reduce((hours, title) => hours + (title.runtime ?? 0), 0);
-  const watched = group.filter((title) => title.status === "Watched");
-  const watchedHours = group.reduce((hours, title) => hours + (title.hours ?? 0), 0);
-  return {
-    count: group.length,
-    watched: watched.length,
-    percent: group.length ? Math.round((watched.length / group.length) * 100) : 0,
-    watchedHours,
-    remainingHours: sum(group) - watchedHours,
-  };
-}
 
 function render() {
   renderTabs();
@@ -324,7 +202,7 @@ function renderProgress() {
 }
 
 function renderTabs() {
-  $("tabs").replaceChildren(...["", ...collections()].map((name) => element("button", {
+  $("tabs").replaceChildren(...["", ...collectionsOf(titles)].map((name) => element("button", {
     type: "button",
     value: name,
     onclick: (event) => {
@@ -339,8 +217,8 @@ function renderTabs() {
 
 function updateTabs() {
   for (const tab of $("tabs").children) {
-    const group = titles.filter((title) => (tab.value ? title.collection === tab.value : isReleased(title)));
-    const total = totals(group);
+    const group = tab.value ? titles.filter((title) => title.collection === tab.value) : released;
+    const total = sumProgress(group);
     tab.ariaPressed = String(tab.value === collection);
     tab.lastChild.textContent = tab.value === ANNOUNCED ? `${total.count} coming` : `${total.watched} of ${total.count}`;
   }
@@ -348,8 +226,8 @@ function updateTabs() {
 
 function renderHeadline() {
   const announced = collection === ANNOUNCED;
-  const group = titles.filter((title) => inTab(title) && (announced || isReleased(title)));
-  const total = totals(group);
+  const group = (announced ? titles : released).filter(inTab);
+  const total = sumProgress(group);
   $("time").hidden = $("progress-map").hidden = announced;
   if (announced) {
     $("total-watched").textContent = total.count;
@@ -358,27 +236,25 @@ function renderHeadline() {
     return;
   }
 
+  const allHours = group.reduce((hours, title) => hours + title.runtime, 0);
   $("total-watched").textContent = `${total.watched} of ${total.count}`;
-  $("total-detail").textContent = `watched (${total.percent}%)`;
-  $("total-time").textContent = formatDuration(total.watchedHours);
-  $("time-detail").textContent = `watched, ${formatDuration(total.remainingHours)} to go`;
+  $("total-detail").textContent = `watched (${Math.round((total.watched / total.count) * 100)}%)`;
+  $("total-time").textContent = formatDuration(total.hours);
+  $("time-detail").textContent = `watched, ${formatDuration(allHours - total.hours)} to go`;
   $("running-total").textContent =
-    `${collection || "All titles"}: ${total.watched} of ${total.count} watched, ${formatDuration(total.watchedHours)}`;
-  $("squares").replaceChildren(...collections().filter((name) => name !== ANNOUNCED && (!collection || name === collection))
+    `${collection || "All titles"}: ${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
+  $("squares").replaceChildren(...collectionsOf(group)
     .map((name) => renderSquares(name, group.filter((title) => title.collection === name))));
 }
 
 /** One square per title, oldest first, filling each column from the top. */
 function renderSquares(name, group) {
-  const watched = group.filter((title) => title.status === "Watched").length;
   return element("section", {},
-    element("h3", {}, name, element("span", { textContent: `${watched}/${group.length}` })),
-    element("div", { className: "squares" }, ...group.map((title) => {
-      const square = element("i", { title: `${title.title} (${title.year}): ${describeProgress(title)}`, onclick: () => showTitle(title) });
-      square.dataset.status = title.status;
-      square.style.setProperty("--done", `${title.percent}%`);
-      return square;
-    })));
+    element("h3", {}, name, element("span", { textContent: `${sumProgress(group).watched}/${group.length}` })),
+    element("div", { className: "squares" }, ...group.map((title) => showProgress(element("i", {
+      title: `${title.title} (${title.year}): ${describeProgress(title)}`,
+      onclick: () => showTitle(title),
+    }), title))));
 }
 
 /** Scrolls to a title in the list and highlights it for a moment. Filters that hide it are cleared. */
@@ -397,14 +273,14 @@ function showTitle(title) {
 /** Titles already started come first, then the next ones not watched yet. */
 function renderNext() {
   const hadFocus = $("next-list").contains(document.activeElement);
-  const group = titles.filter((title) => inTab(title) && isReleased(title));
+  const group = released.filter(inTab);
   const next = ["In progress", "Not watched"]
     .flatMap((value) => group.filter((title) => title.status === value))
     .slice(0, 3);
   $("next").hidden = next.length === 0;
   $("next-list").replaceChildren(...next.map((title) => element("li", {},
     element("b", { textContent: title.title }),
-    element("span", { textContent: [title.status === "In progress" && describeProgress(title), title.year, title.hours ? `${formatDuration(title.runtime - title.hours)} left` : describeLength(title)].filter(Boolean).join(", ") }),
+    element("span", { textContent: describeNext(title) }),
     element("button", {
       type: "button",
       className: "primary",
@@ -415,8 +291,15 @@ function renderNext() {
   if (hadFocus) $("next-list").querySelector("button")?.focus();
 }
 
+/** "In progress, 1 of 3 seasons, 2021, 4h 10m left". */
+function describeNext(title) {
+  const facts = [title.year, title.hours ? `${formatDuration(title.runtime - title.hours)} left` : formatDuration(title.runtime)];
+  if (title.status === "In progress") facts.unshift(describeProgress(title));
+  return facts.join(", ");
+}
+
 function renderStatuses() {
-  const group = titles.filter((title) => inTab(title) && isReleased(title));
+  const group = released.filter(inTab);
   const focused = document.activeElement?.closest("#statuses button")?.value;
   $("statuses").hidden = collection === ANNOUNCED;
   $("statuses").replaceChildren(...["", "Not watched", "In progress", "Watched"].map((value) => element("button", {
@@ -452,13 +335,14 @@ function renderList() {
     inTab(title)
     && (!company || title.companies.includes(company))
     && (!status || title.status === status)
-    && `${title.title} ${isReleased(title) ? title.year : title.release ?? ""} ${title.companies.join(" ")}`.toLowerCase().includes(search));
+    && `${title.title} ${dateOf(title) ?? ""} ${title.companies.join(" ")}`.toLowerCase().includes(search));
 
-  $("list").replaceChildren(...collections().flatMap((name) => {
+  $("list").replaceChildren(...collectionsOf(visible).flatMap((name) => {
     const group = sortTitles(visible.filter((title) => title.collection === name));
-    return group.length
-      ? [element("h3", { textContent: name, className: collection ? "sr-only" : "" }), element("ul", {}, ...group.map(renderTitle))]
-      : [];
+    return [
+      element("h3", { textContent: name, className: collection ? "sr-only" : "" }),
+      element("ul", {}, ...group.map(renderTitle)),
+    ];
   }));
   $("empty").hidden = visible.length > 0;
   $("empty-text").textContent = `Nothing matches${collection ? ` in ${collection}` : ""}.`;
@@ -472,8 +356,6 @@ function describeRelease(release) {
   const date = new Date(year, month - 1, day ?? 1);
   return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: day && "numeric" });
 }
-
-const describeLength = (title) => (title.runtime === null ? "" : formatDuration(title.runtime));
 
 function describeCompanies(companies) {
   const line = element("span", { textContent: companies.slice(0, 2).join(", ") });
@@ -531,7 +413,7 @@ function renderTitle(title) {
       onclick: () => mark(title, title.status === "Watched" ? "Not watched" : "Watched"),
     }),
     describeTitle(title),
-    element("div", { className: "duration" }, describeLength(title), element("span")),
+    element("div", { className: "duration" }, formatDuration(title.runtime), element("span")),
     element("button", {
       type: "button",
       className: "progress",
@@ -543,13 +425,12 @@ function renderTitle(title) {
 }
 
 function updateRow(title) {
-  title.row.dataset.status = title.status;
-  title.row.style.setProperty("--done", `${title.percent}%`);
+  showProgress(title.row, title);
   title.row.querySelector(".tick").ariaPressed = String(title.status === "Watched");
   const started = title.status === "In progress";
-  const progress = title.row.querySelector(".progress");
-  progress.textContent = started ? "In progress" : "Start";
-  progress.ariaLabel = started ? `In progress: ${title.title}. Set back to not watched` : `Start ${title.title}`;
+  const button = title.row.querySelector(".progress");
+  button.textContent = started ? "In progress" : "Start";
+  button.ariaLabel = started ? `In progress: ${title.title}. Set back to not watched` : `Start ${title.title}`;
 
   // Once a season is ticked, the seasons decide whether the show is in progress.
   const partial = started && title.hours > 0;
@@ -603,13 +484,14 @@ new IntersectionObserver(([entry]) => {
 }).observe($("headline"));
 
 if (!backend.isConfigured) {
-  showAuth("Firebase isn't set up yet. Add the project's settings to firebase-config.js.");
+  closeTracker("Firebase isn't set up yet. Add the project's settings to firebase-config.js.");
 } else {
   try {
     titles = await loadCatalog();
-    backend.onUser((profile, error) => (profile ? openTracker(profile) : showAuth(error && backend.describeError(error))));
+    released = titles.filter(isReleased);
+    backend.onUser((profile, error) => (profile ? openTracker(profile) : closeTracker(error && backend.describeError(error))));
   } catch (error) {
     console.error(error);
-    showAuth("The list of titles could not be loaded. Refresh the page to try again.");
+    closeTracker("The list of titles could not be loaded. Refresh the page to try again.");
   }
 }
