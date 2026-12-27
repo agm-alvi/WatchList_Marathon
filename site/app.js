@@ -75,6 +75,7 @@ function showAuth(message = "") {
   $("password-dialog").close();
   hideToast();
   $("tracker").hidden = true;
+  history.replaceState(null, "", location.pathname + location.search); // The next login starts at the dashboard.
   $("auth").hidden = false;
   $("auth-error").textContent = message;
 }
@@ -168,7 +169,7 @@ function openTracker(profile) {
   $("username").textContent = user.name;
   $("open-password").hidden = !user.hasPassword;
   $("open-admin").hidden = !user.isAdmin;
-  showView("watchlist");
+  openAddress();
 
   let first = true;
   stopWatching = backend.watchList(user.uid, ({ statuses }) => {
@@ -187,19 +188,55 @@ function openTracker(profile) {
   }, (error) => showAuth(backend.describeError(error)));
 }
 
-/** Shows one page: "watchlist", "friends", "compare" or "admin". */
+const VIEWS = ["dashboard", "marvel", "friends", "compare", "admin"];
+
+/** Shows one page from VIEWS and puts it in the address, so refreshing and the back button work. */
 function showView(name) {
-  for (const id of ["watchlist", "friends", "compare", "admin"]) $(id).hidden = id !== name;
-  $("categories").hidden = name !== "watchlist";
-  if (name === "watchlist" || name === "friends") $(name).prepend($("verify"));
-  $("open-watchlist").ariaCurrent = name === "watchlist" ? "page" : null;
+  displayView(name);
+  if (location.hash === `#${name}`) return;
+  history.pushState(null, "", `#${name}`);
+  scrollTo(0, 0);
+}
+
+function displayView(name) {
+  for (const id of VIEWS) $(id).hidden = id !== name;
+  $("categories").hidden = name !== "marvel";
+  if (["dashboard", "marvel", "friends"].includes(name)) $(name).prepend($("verify"));
+  $("open-dashboard").ariaCurrent = name === "dashboard" ? "page" : null;
   $("open-friends").ariaCurrent = name === "friends" || name === "compare" ? "page" : null;
 }
 
-$("open-watchlist").onclick = () => showView("watchlist");
+/** Shows the page in the address. Comparing and the user list need data first, so they open the page before them. */
+function openAddress() {
+  if (!user) return;
+  const name = location.hash.slice(1);
+  displayView({ marvel: "marvel", friends: "friends", compare: "friends" }[name] ?? "dashboard");
+}
+
+addEventListener("popstate", openAddress);
+$("marvel-banner").onclick = (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return; // Opens in a new tab or window.
+  event.preventDefault(); // Following the link would scroll past the category tabs.
+  showView("marvel");
+};
+$("open-dashboard").onclick = () => showView("dashboard");
 $("open-friends").onclick = () => showView("friends");
 placePopover($("menu"), $("open-menu"));
 $("menu").onclick = () => $("menu").hidePopover();
+
+// ---------- Dashboard ----------
+
+/** The banner shows how far the user is, with one square per title. */
+function renderBanner() {
+  const group = titles.filter(isReleased);
+  const total = totals(group);
+  $("marvel-total").textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.watchedHours)}`;
+  $("marvel-squares").replaceChildren(...group.map((title) => {
+    const square = element("i");
+    square.dataset.status = title.status;
+    return square;
+  }));
+}
 
 // ---------- Admin ----------
 
@@ -240,7 +277,7 @@ function renderUsers(users) {
       element("td", { textContent: date(person.updated) })))));
 }
 
-// ---------- Watchlist ----------
+// ---------- Marvel list ----------
 
 /** Company options, most titles first, e.g. "Marvel Studios (66)". */
 function fillCompanies() {
@@ -279,6 +316,7 @@ function render() {
 
 /** Everything that changes when a title is marked, apart from the title's own row. */
 function renderProgress() {
+  renderBanner();
   updateTabs();
   renderHeadline();
   renderNext();

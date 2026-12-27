@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Marvel Marathon</title>
+  <title>WatchList Marathon</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" type="module"></script>
 </head>
 <body>
   <main id="auth" class="auth" hidden>
-    <h1>Marvel Marathon</h1>
-    <p>Marvel films, shows and specials. Keep track of what you have watched.</p>
+    <h1>WatchList Marathon</h1>
+    <p>Films, shows and specials. Keep track of what you have watched.</p>
     <form id="auth-form">
       <h2 id="auth-title">Log in</h2>
       <button id="auth-google" type="button" class="secondary">Continue with Google</button>
@@ -38,9 +38,9 @@
 
   <div id="tracker" hidden>
     <header class="top">
-      <h1>Marvel Marathon</h1>
+      <h1>WatchList Marathon</h1>
       <div class="account">
-        <button id="open-watchlist" class="page-link">Watchlist</button>
+        <button id="open-dashboard" class="page-link">Dashboard</button>
         <button id="open-friends" class="page-link">Friends</button>
         <button id="open-notices" class="bell" popovertarget="notices" aria-label="Notifications">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4M12 3v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
@@ -52,7 +52,23 @@
 
     <nav id="categories" aria-label="Categories"><div id="tabs"></div></nav>
 
-    <main id="watchlist">
+    <main id="dashboard">
+      <h2>Your lists</h2>
+      <ul id="lists">
+        <li>
+          <a id="marvel-banner" class="banner" href="#marvel">
+            <span class="banner-text">
+              <b>Marvel</b>
+              <span>Films, shows and specials</span>
+              <span id="marvel-total" class="banner-total"></span>
+            </span>
+            <span id="marvel-squares" class="banner-squares" aria-hidden="true"></span>
+          </a>
+        </li>
+      </ul>
+    </main>
+
+    <main id="marvel" hidden>
       <div id="verify" class="notice" hidden>
         <p>Confirm your email address so friends can find you by it.
           <span id="verify-google-hint">With Google it takes one step, and you then log in with Google instead of your password.</span></p>

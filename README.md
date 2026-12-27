@@ -1,6 +1,6 @@
-# Marvel Marathon
+# WatchList Marathon
 
-Track which Marvel films, shows and specials you have watched, and how many hours that adds up to.
+Track which films, shows and specials you have watched, and how many hours that adds up to.
 Based on `Marvel_Watch_Tracker.xlsx`.
 
 - **Site:** plain HTML, CSS and JavaScript in `site`, published by GitHub Pages. There is no server and no build step.
@@ -10,6 +10,7 @@ Based on `Marvel_Watch_Tracker.xlsx`.
 
 ## How it works
 
+- After logging in you land on the dashboard, with a banner for each list. Marvel is the only one so far; click it to open it.
 - Tick a title to mark it Watched, or press Start to mark it In progress.
 - Shows with more than one season have a Seasons menu for ticking them one by one. Ticking the show marks every season.
 - Hours count Watched titles and watched seasons. A started title's square is part yellow, by how much of it is watched,
@@ -35,7 +36,7 @@ Based on `Marvel_Watch_Tracker.xlsx`.
    `site/firebase-config.js`. They are safe to publish.
 
 **On GitHub:** Settings > Pages > Source: choose **GitHub Actions**. Every push to `main` then publishes the site to
-https://agm-alvi.github.io/Marvel_Marathon_WebApp/.
+https://agm-alvi.github.io/WatchList_Marathon/.
 
 ## Make someone an admin
 

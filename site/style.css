@@ -66,6 +66,24 @@ form label { display: grid; gap: 4px; font-weight: 600; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .95rem; }
 #username { display: inline-block; max-width: min(220px, 22vw); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 
+/* Dashboard: one banner per list */
+#tracker > #dashboard { padding-block: 24px 48px; border-top: 2px solid var(--ink); }
+#dashboard h2 { margin-bottom: 16px; font-size: 2.2rem; }
+#lists { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.banner {
+  display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; align-items: center; gap: 24px 48px;
+  min-height: 260px; padding: 32px 40px;
+  background: var(--red); color: #fff; border: 2px solid var(--ink); text-decoration: none;
+}
+.banner:hover { background: #a50d26; }
+.banner-text > * { display: block; }
+.banner b { font: 700 clamp(3.5rem, 9vw, 7rem)/1 var(--display); font-stretch: condensed; }
+.banner-total { margin-top: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.banner-squares { display: grid; grid-template-columns: repeat(auto-fill, 15px); gap: 4px; }
+.banner-squares i { height: 15px; border-radius: 3px; background: rgb(0 0 0 / .25); }
+.banner-squares i[data-status="In progress"] { background: var(--yellow); }
+.banner-squares i[data-status="Watched"] { background: #fff; }
+
 /* Admin */
 #tracker > #admin { padding-block: 24px 48px; border-top: 2px solid var(--ink); }
 #admin h2 { font-size: 2.2rem; }
@@ -277,6 +295,9 @@ dialog::backdrop { background: rgb(21 23 28 / .5); }
 @media (max-width: 760px) {
   .top, #tracker > main { padding-inline: 16px; }
   .top { padding-block: 12px; }
+  .banner { grid-template-columns: 1fr; min-height: 0; padding: 24px 20px; }
+  .banner-squares { grid-template-columns: repeat(auto-fill, 10px); gap: 3px; }
+  .banner-squares i { height: 10px; }
   .account { flex: 1 0 auto; gap: 4px; }
   .account .page-link:first-child { padding-left: 0; }
   #open-notices { margin-left: auto; }
