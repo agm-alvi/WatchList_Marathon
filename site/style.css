@@ -53,14 +53,32 @@ button { cursor: pointer; }
 .error:empty, #auth-info:empty { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Log in */
-.auth { max-width: 400px; margin: 0 auto; padding: 12vh 20px 40px; }
-.auth h1 { font-size: 3rem; margin-bottom: 8px; }
+/* Log in: two colored panels with a slanted line between them, like a comic page */
+/* auth.js picks the next pair on every refresh. --left needs to be dark enough for white text. */
+.auth { --left: var(--red); --right: var(--yellow); --slash: var(--ink); --empty: rgb(0 0 0 / .25); }
+.auth[data-colors="blue"] { --left: #17479e; --right: #ff9d3c; }
+.auth[data-colors="black"] { --left: var(--ink); --right: var(--red); --slash: #fff; --empty: rgb(255 255 255 / .22); }
+.auth[data-colors="green"] { --left: #0f6643; --right: #f7d774; }
+.auth[data-colors="purple"] { --left: #57288a; --right: #6fd0c5; }
+.auth {
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: center; gap: 48px clamp(64px, 14vw, 220px);
+  min-height: 100vh; padding: 40px max(32px, (100vw - 1200px) / 2);
+  background: linear-gradient(100deg, var(--left) 52%, var(--slash) calc(52% + 1px) calc(52% + 10px), var(--right) calc(52% + 11px));
+}
+.auth-intro { max-width: 460px; color: #fff; }
+.auth h1 { font-size: clamp(3.5rem, 7.5vw, 6.5rem); line-height: .95; margin-bottom: 20px; }
+.auth-intro p { max-width: 24em; font-size: 1.15rem; }
+/* The progress squares from the lists, partly filled in. Each square and its gap is 19px. */
+.auth-intro::after {
+  content: ""; display: block; width: 300px; max-width: 100%; height: 91px; margin-top: 32px;
+  background: linear-gradient(to right, #fff 114px, var(--yellow) 0 152px, var(--empty) 0);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19'%3E%3Crect width='15' height='15' rx='3'/%3E%3C/svg%3E") 0 0 / 19px 19px;
+}
 form { display: grid; gap: 14px; }
 form label { display: grid; gap: 4px; font-weight: 600; }
 .auth .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .check input { min-height: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
-.auth form { margin-top: 28px; padding: 24px; background: var(--panel); border: 2px solid var(--ink); }
+.auth form { padding: 28px; background: var(--panel); border: 2px solid var(--ink); }
 .auth .link { justify-self: start; }
 .auth .link + .link { margin-top: -10px; }
 .or { text-align: center; }
@@ -297,6 +315,15 @@ dialog::backdrop { background: rgb(21 23 28 / .5); }
   .toolbar { grid-template-columns: 1fr 190px 160px; }
   #statuses { grid-column: 1 / -1; grid-row: 2; }
   .segments button { flex: 1; min-height: 42px; }
+}
+@media (max-width: 860px) {
+  .auth {
+    grid-template-columns: minmax(0, 400px); place-content: start center; gap: 32px; padding: 32px 20px 40px;
+    background: linear-gradient(172deg, var(--left) 300px, var(--slash) 301px 307px, var(--right) 308px);
+  }
+  .auth h1 { font-size: 3.2rem; margin-bottom: 10px; }
+  .auth-intro p { font-size: 1rem; }
+  .auth-intro::after { display: none; }
 }
 @media (max-width: 760px) {
   .top, #tracker > main { padding-inline: 16px; }

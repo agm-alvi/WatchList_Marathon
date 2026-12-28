@@ -6,6 +6,22 @@ const MIN_PASSWORD = 8;
 const form = $("auth-form");
 let registering = false;
 
+const COLORS = ["red", "blue", "black", "green", "purple"]; // Each is a [data-colors] rule in style.css.
+
+/** Gives the log in page the next background colors each time the site is opened or refreshed. */
+function changeColors() {
+  let next = Math.floor(Math.random() * COLORS.length);
+  try {
+    const last = COLORS.indexOf(localStorage.getItem("login-colors"));
+    if (last >= 0) next = (last + 1) % COLORS.length;
+    localStorage.setItem("login-colors", COLORS[next]);
+  } catch {
+    // The browser blocks storage, so the random pick stays.
+  }
+  $("auth").dataset.colors = COLORS[next];
+}
+changeColors();
+
 export function showLogin(message = "") {
   $("password-dialog").close();
   $("auth").hidden = false;
