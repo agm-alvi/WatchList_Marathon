@@ -1,16 +1,16 @@
 # WatchList Marathon
 
 Track which films, shows and specials you have watched, and how many hours that adds up to.
-Based on `Marvel_Watch_Tracker.xlsx`.
+The Marvel list is based on `Marvel_Watch_Tracker.xlsx`.
 
 - **Site:** plain HTML, CSS and JavaScript in `site`, published by GitHub Pages. There is no server and no build step.
-- **Titles:** `site/catalogs`, one file per list. Marvel is `marvel_catalog.json`. Edit it on GitHub and the site updates within a few minutes.
+- **Titles:** `site/catalogs`, one file per list. Marvel is `marvel_catalog.json` and Star Wars is `star_wars_catalog.json`. Edit them on GitHub and the site updates within a few minutes.
 - **Accounts and progress:** Firebase Authentication and Firestore. `firestore.rules` decides who can read and write what.
   **Pushing to GitHub does not publish it.** After changing it, paste it into the Firebase console again (step 5 below), before pushing the site.
 
 ## How it works
 
-- After logging in you land on the dashboard, with a banner for each list. Marvel is the only one so far; click it to open it.
+- After logging in you land on the dashboard, with a banner for each list. Click one to open it.
 - Tick a title to mark it Watched, or press Start to mark it In progress.
 - Shows with more than one season have a Seasons menu for ticking them one by one. Ticking the show marks every season.
 - Hours count Watched titles and watched seasons. A started title's square is part yellow, by how much of it is watched,
@@ -48,7 +48,11 @@ They see **All users** in the menu under their name after refreshing the site. T
 
 ## Update the catalog
 
-Catalogs are in `site/catalogs`. Put the file for any new list there too; the publish step checks every file in it.
+Catalogs are in `site/catalogs`. The publish step checks every file in it.
+
+For a new list, put its file there, add it to `LISTS` in `site/app.js`, and copy a banner in `site/index.html`, using the
+list's id in its link and element ids. Give its categories names that no other list uses, except `Announced`: comparing
+with friends and the admin page show the categories of all lists together.
 
 Every title needs an `id` that no other title in any catalog has. Progress is stored under it, so **never change the `id` of a title that is already out**.
 Everything else can be edited freely. The publish step checks the file and stops if something is missing.

@@ -1,4 +1,4 @@
-// Starts the site, switches between pages, and runs the dashboard and the Marvel list.
+// Starts the site, switches between pages, and runs the dashboard and the list page.
 import { renderUsers } from "./admin.js";
 import { openPasswordDialog, resetLogin, showLogin } from "./auth.js";
 import * as backend from "./backend.js";
@@ -22,8 +22,17 @@ const SORTS = {
   "length-desc": ["Longest first", (title) => title.runtime, -1],
 };
 
-let titles = [];
-let released = []; // Titles that are out.
+// Each list has a catalog, a banner on the dashboard linking to #id, and its own address. They share the list page.
+const LISTS = [
+  { id: "marvel", catalog: "marvel_catalog.json" },
+  { id: "star-wars", catalog: "star_wars_catalog.json" },
+];
+const findList = (id) => LISTS.find((list) => list.id === id);
+
+let current = null; // The list on the list page.
+let titles = []; // Titles of the current list.
+let released = []; // The ones that are out.
+let allReleased = []; // Titles that are out, from every list.
 let user = null;
 let stopWatching = () => {};
 let collection = ""; // Selected tab. Empty means all.
@@ -31,10 +40,10 @@ let status = ""; // Selected status filter. Empty means any.
 
 // ---------- Catalog ----------
 
-/** Loads marvel_catalog.json. Categories keep their order in the file; titles inside each are sorted by year. */
-async function loadCatalog() {
-  const response = await fetch("catalogs/marvel_catalog.json");
-  if (!response.ok) throw new Error(`marvel_catalog.json: ${response.status}`);
+/** Loads one file from catalogs. Categories keep their order in the file; titles inside each are sorted by year. */
+async function loadCatalog(file) {
+  const response = await fetch(`catalogs/${file}`);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const entries = await response.json();
   const order = collectionsOf(entries);
   return entries
@@ -51,7 +60,7 @@ async function loadCatalog() {
 
 function applyStatuses(statuses) {
   let changed = false;
-  for (const title of released) {
+  for (const title of allReleased) {
     const next = progress(title, statuses);
     if (title.status === next.status && String(title.seasonsDone) === String(next.seasonsDone)) continue;
     Object.assign(title, next);
@@ -102,9 +111,8 @@ function openTracker(profile) {
       first = false;
       $("auth").hidden = true;
       $("tracker").hidden = false;
-      fillCompanies();
       render();
-      startFriends(user, released, statuses, showView);
+      startFriends(user, allReleased, statuses, showView);
     } else if (changed) {
       renderProgress();
       refreshFriends(statuses);
@@ -117,9 +125,9 @@ $("logout").onclick = () => backend.logOut().catch((error) => toast(backend.desc
 
 // ---------- Pages ----------
 
-const VIEWS = ["dashboard", "marvel", "friends", "compare", "admin"];
+const PAGES = ["dashboard", "list-page", "friends", "compare", "admin"];
 
-/** Shows one page from VIEWS and puts it in the address, so refreshing and the back button work. */
+/** Shows a list, by its id, or another page from PAGES, and puts it in the address, so refreshing and the back button work. */
 function showView(name) {
   displayView(name);
   if (location.hash === `#${name}`) return;
@@ -128,9 +136,12 @@ function showView(name) {
 }
 
 function displayView(name) {
-  for (const id of VIEWS) $(id).hidden = id !== name;
-  $("categories").hidden = name !== "marvel";
-  if (["dashboard", "marvel", "friends"].includes(name)) $(name).prepend($("verify"));
+  const list = findList(name);
+  const page = list ? "list-page" : name;
+  if (list && list !== current) openList(list);
+  for (const id of PAGES) $(id).hidden = id !== page;
+  $("categories").hidden = !list;
+  if (["dashboard", "list-page", "friends"].includes(page)) $(page).prepend($("verify"));
   $("open-dashboard").ariaCurrent = name === "dashboard" ? "page" : null;
   $("open-friends").ariaCurrent = name === "friends" || name === "compare" ? "page" : null;
 }
@@ -139,21 +150,23 @@ function displayView(name) {
 function openAddress() {
   if (!user) return;
   const name = location.hash.slice(1);
-  displayView({ marvel: "marvel", friends: "friends", compare: "friends" }[name] ?? "dashboard");
+  displayView(findList(name)?.id ?? { friends: "friends", compare: "friends" }[name] ?? "dashboard");
 }
 
 addEventListener("popstate", openAddress);
-$("marvel-banner").onclick = (event) => {
-  if (event.ctrlKey || event.metaKey || event.shiftKey) return; // Opens in a new tab or window.
-  event.preventDefault(); // Following the link would scroll past the category tabs.
-  showView("marvel");
-};
+for (const { id } of LISTS) {
+  $(`${id}-banner`).onclick = (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // Opens in a new tab or window.
+    event.preventDefault();
+    showView(id);
+  };
+}
 $("open-dashboard").onclick = () => showView("dashboard");
 $("open-friends").onclick = () => showView("friends");
 placePopover($("menu"), $("open-menu"));
 $("open-admin").onclick = async () => {
   try {
-    renderUsers(await backend.listUsers(), released);
+    renderUsers(await backend.listUsers(), allReleased);
     showView("admin");
   } catch (error) {
     toast(backend.describeError(error));
@@ -163,14 +176,25 @@ $("menu").onclick = () => $("menu").hidePopover();
 
 // ---------- Dashboard ----------
 
-/** The banner shows how far the user is, with one square per title. */
-function renderBanner() {
-  const total = sumProgress(released);
-  $("marvel-total").textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
-  $("marvel-squares").replaceChildren(...released.map((title) => showProgress(element("i"), title)));
+/** Each banner shows how far the user is, with one square per title. */
+function renderBanner({ id, titles }) {
+  const group = titles.filter(isReleased);
+  const total = sumProgress(group);
+  $(`${id}-total`).textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
+  $(`${id}-squares`).replaceChildren(...group.map((title) => showProgress(element("i"), title)));
 }
 
-// ---------- Marvel list ----------
+// ---------- List page ----------
+
+/** Puts another list on the list page, without the filters of the last one. */
+function openList(list) {
+  current = list;
+  titles = list.titles;
+  released = titles.filter(isReleased);
+  resetView();
+  fillCompanies();
+  render();
+}
 
 /** Company options, most titles first, e.g. "Marvel Studios (66)". */
 function fillCompanies() {
@@ -194,7 +218,7 @@ function render() {
 
 /** Everything that changes when a title is marked, apart from the title's own row. */
 function renderProgress() {
-  renderBanner();
+  LISTS.forEach(renderBanner);
   updateTabs();
   renderHeadline();
   renderNext();
@@ -487,8 +511,9 @@ if (!backend.isConfigured) {
   closeTracker("Firebase isn't set up yet. Add the project's settings to firebase-config.js.");
 } else {
   try {
-    titles = await loadCatalog();
-    released = titles.filter(isReleased);
+    await Promise.all(LISTS.map(async (list) => (list.titles = await loadCatalog(list.catalog))));
+    allReleased = LISTS.flatMap((list) => list.titles).filter(isReleased);
+    openList(LISTS[0]);
     backend.onUser((profile, error) => (profile ? openTracker(profile) : closeTracker(error && backend.describeError(error))));
   } catch (error) {
     console.error(error);

@@ -71,9 +71,9 @@ form label { display: grid; gap: 4px; font-weight: 600; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .95rem; }
 #username { display: inline-block; max-width: min(220px, 22vw); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 
-/* Every page but the Marvel list, which has the category tabs above it */
-#tracker > main:not(#marvel) { padding-block: 24px 48px; border-top: 2px solid var(--ink); }
-#tracker > main:not(#marvel) > h2 { font-size: 2.2rem; overflow-wrap: anywhere; }
+/* Every page but the list page, which has the category tabs above it */
+#tracker > main:not(#list-page) { padding-block: 24px 48px; border-top: 2px solid var(--ink); }
+#tracker > main:not(#list-page) > h2 { font-size: 2.2rem; overflow-wrap: anywhere; }
 
 /* Dashboard: one banner per list */
 #dashboard h2 { margin-bottom: 16px; }
@@ -84,6 +84,10 @@ form label { display: grid; gap: 4px; font-weight: 600; }
   background: var(--red); color: #fff; border: 2px solid var(--ink); text-decoration: none;
 }
 .banner:hover { background: var(--dark-red); }
+#star-wars-banner { background: var(--ink); }
+#star-wars-banner:hover { background: #2b2f38; }
+#star-wars-banner b { color: var(--yellow); }
+#star-wars-banner .banner-squares i:not([data-status="In progress"], [data-status="Watched"]) { background: rgb(255 255 255 / .22); }
 .banner-text > * { display: block; }
 .banner b { font: 700 clamp(3.5rem, 9vw, 7rem)/1 var(--display); font-stretch: condensed; }
 .banner-total { margin-top: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
