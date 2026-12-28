@@ -55,9 +55,9 @@ button { cursor: pointer; }
 
 /* Log in: two colored panels with a slanted line between them, like a comic page */
 /* auth.js picks the next pair on every refresh. --left needs to be dark enough for white text. */
-.auth { --left: var(--red); --right: var(--yellow); --slash: var(--ink); --empty: rgb(0 0 0 / .25); }
+.auth { --left: var(--red); --right: var(--yellow); --slash: var(--ink); --empty: rgb(0 0 0 / .25); --button: var(--left); }
 .auth[data-colors="blue"] { --left: #17479e; --right: #ff9d3c; }
-.auth[data-colors="black"] { --left: var(--ink); --right: var(--red); --slash: #fff; --empty: rgb(255 255 255 / .22); }
+.auth[data-colors="black"] { --left: var(--ink); --right: var(--red); --slash: #fff; --empty: rgb(255 255 255 / .22); --button: var(--red); }
 .auth[data-colors="green"] { --left: #0f6643; --right: #f7d774; }
 .auth[data-colors="purple"] { --left: #57288a; --right: #6fd0c5; }
 .auth {
@@ -79,6 +79,11 @@ form label { display: grid; gap: 4px; font-weight: 600; }
 .auth .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .check input { min-height: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--red); }
 .auth form { padding: 28px; background: var(--panel); border: 2px solid var(--ink); }
+#auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.auth .primary { background: var(--button); }
+.auth .primary:hover { background: color-mix(in srgb, var(--button) 80%, #000); }
+.auth .check input { accent-color: var(--button); }
+.auth .link:hover { color: var(--button); }
 .auth .link { justify-self: start; }
 .auth .link + .link { margin-top: -10px; }
 .or { text-align: center; }
