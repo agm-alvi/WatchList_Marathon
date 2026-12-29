@@ -26,6 +26,7 @@ const SORTS = {
 const LISTS = [
   { id: "marvel", catalog: "marvel_catalog.json" },
   { id: "star-wars", catalog: "star_wars_catalog.json" },
+  { id: "dc", catalog: "dc_catalog.json" },
 ];
 const findList = (id) => LISTS.find((list) => list.id === id);
 
