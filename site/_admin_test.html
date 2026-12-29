@@ -1,0 +1,163 @@
+<!DOCTYPE html><html><head><link rel="stylesheet" href="style.css"></head><body>
+<main id="admin" style="max-width:1100px;margin:24px auto;padding:0 16px"><h2>Users</h2><p id="admin-summary"></p>
+<div class="table-scroll"><table id="users"></table></div></main>
+<script>
+// Small helpers shared by the pages.
+
+const $ = (id) => document.getElementById(id);
+
+function element(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+/** 2.1 becomes "2h 6m". */
+function formatDuration(hours) {
+  const minutes = Math.round(hours * 60);
+  const parts = [];
+  if (minutes >= 60) parts.push(`${Math.floor(minutes / 60)}h`);
+  if (minutes % 60 || !minutes) parts.push(`${minutes % 60}m`);
+  return parts.join(" ");
+}
+
+/** Where a season's status is saved, next to the statuses of whole titles. */
+const seasonKey = (title, index) => `${title.id}-season-${index + 1}`;
+
+/**
+ * How far a person got with a title, from their saved statuses. "seasonsDone" says for each season whether it is
+ * watched, and is empty for titles that can only be marked as a whole. "percent" is for drawing.
+ */
+function progress(title, statuses) {
+  const saved = statuses[title.id] ?? "Not watched";
+  const lengths = title.seasonMinutes ?? [];
+  const seasonsDone = lengths.map((_, index) => saved === "Watched" || statuses[seasonKey(title, index)] === "Watched");
+  const finished = saved === "Watched" || (seasonsDone.length > 0 && seasonsDone.every(Boolean));
+  const status = finished ? "Watched" : seasonsDone.includes(true) ? "In progress" : saved;
+  const hours = finished ? title.runtime : lengths.reduce((sum, minutes, index) => sum + (seasonsDone[index] ? minutes : 0), 0) / 60;
+  // Started but nothing finished: drawn as halfway through the film or the first season.
+  const reached = status === "In progress" && !hours ? (lengths.length ? lengths[0] / 60 : title.runtime) / 2 : hours;
+  return { status, seasonsDone, hours, percent: Math.round((reached / title.runtime) * 100) };
+}
+
+/** "In progress, 1 of 3 seasons". */
+function describeProgress({ status, seasonsDone }) {
+  const done = seasonsDone.filter(Boolean).length;
+  return status === "In progress" && done ? `${status}, ${done} of ${seasonsDone.length} seasons` : status;
+}
+
+/** Adds up progress: how many titles are finished, and their hours, including single seasons. */
+const sumProgress = (each) => ({
+  count: each.length,
+  watched: each.filter(({ status }) => status === "Watched").length,
+  hours: each.reduce((sum, { hours }) => sum + (hours ?? 0), 0),
+});
+
+/** Adds up how far a person got with a group of titles, from their saved statuses. */
+const measure = (group, statuses) => sumProgress(group.map((title) => progress(title, statuses)));
+
+/** Puts progress on an element, for style.css to draw. */
+function showProgress(node, { status, percent }) {
+  node.dataset.status = status;
+  node.style.setProperty("--done", `${percent}%`);
+  return node;
+}
+
+/** The categories of some titles, in the order they first appear. */
+const collectionsOf = (titles) => [...new Set(titles.map((title) => title.collection))];
+
+// Parts of the tables that show watched amounts.
+const columnHeading = (textContent, className = "") => element("th", { scope: "col", textContent, className });
+const amountCell = (text, detail) =>
+  element("td", { className: "amount" }, text, element("span", { textContent: detail }));
+
+let toastTimer;
+function toast(message, undo) {
+  $("toast-text").textContent = message;
+  $("toast-undo").hidden = !undo;
+  $("toast-undo").onclick = () => {
+    undo();
+    hideToast();
+  };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+
+function hideToast() {
+  $("toast-text").textContent = "";
+  $("toast-undo").hidden = true;
+}
+
+/** Opens a popover just under its button, inside the right edge of the page. */
+function placePopover(popover, button) {
+  popover.addEventListener("beforetoggle", (event) => {
+    if (event.newState !== "open") return;
+    const box = button.getBoundingClientRect();
+    const page = document.documentElement.clientWidth;
+    popover.style.top = `${box.bottom + window.scrollY + 8}px`;
+    popover.style.right = `${Math.max(16, Math.min(page - box.right, page - 16 - Math.min(380, page - 32)))}px`;
+  });
+}
+// The Users page, for admins.
+
+const formatDate = (date) => date?.toLocaleDateString(undefined, { dateStyle: "medium" }) ?? "";
+const percent = ({ watched, count }) => (count ? Math.round((watched / count) * 100) : 0);
+
+/** Time watched, titles watched out of the total, and a bar for the share of titles watched. */
+function amount({ hours, watched, count }) {
+  const bar = element("span", { className: "meter", ariaHidden: "true" });
+  bar.style.setProperty("--done", `${percent({ watched, count })}%`);
+  return element("div", { className: "amount" },
+    element("b", { textContent: formatDuration(hours) }),
+    element("span", { textContent: `${watched}/${count}` }), bar);
+}
+
+/**
+ * One row per user, most hours first, showing only the total. Each row opens to show the user's hours in every
+ * category of released titles, so the table stays narrow however many categories there are.
+ */
+function renderUsers(users, released) {
+  const names = collectionsOf(released);
+  const rows = users
+    .map((person) => ({
+      ...person,
+      total: measure(released, person.statuses),
+      categories: names.map((name) => measure(released.filter((title) => title.collection === name), person.statuses)),
+    }))
+    .sort((a, b) => b.total.hours - a.total.hours || a.name.localeCompare(b.name));
+  $("admin-summary").textContent = `${rows.length} ${rows.length === 1 ? "user" : "users"}`;
+
+  $("users").replaceChildren(
+    element("thead", {}, element("tr", {}, columnHeading("User"), columnHeading("Watched", "total"),
+      columnHeading("Joined", "date"), columnHeading("Last update", "date"))),
+    ...rows.map((person, index) => {
+      const id = `user-categories-${index}`;
+      const toggle = element("button", { className: "user-toggle", ariaExpanded: "false" },
+        element("span", { className: "user-name", textContent: person.name }),
+        element("span", { className: "user-email", textContent: person.email }));
+      toggle.setAttribute("aria-controls", id);
+      const details = element("tr", { id, className: "user-categories", hidden: true },
+        element("td", { colSpan: 4 }, element("ul", {}, ...names.map((name, i) =>
+          element("li", {}, element("h4", { textContent: name }), amount(person.categories[i]))))));
+      toggle.addEventListener("click", () => {
+        const open = toggle.ariaExpanded !== "true";
+        toggle.ariaExpanded = String(open);
+        details.hidden = !open;
+      });
+      // A body per user keeps the row and its details together.
+      return element("tbody", {},
+        element("tr", {},
+          element("th", { scope: "row" }, toggle),
+          element("td", { className: "total" }, amount(person.total)),
+          element("td", { className: "date", textContent: formatDate(person.joined) }),
+          element("td", { className: "date", textContent: formatDate(person.updated) })),
+        details);
+    }));
+}
+const cols=["MCU Phase 1","MCU Phase 2","MCU Phase 3","MCU Phase 4","MCU Phase 5","X-Men","Spider-Man","Star Wars","DC Extended","DC Animated"];
+const released=[];cols.forEach((c,i)=>{for(let j=0;j<6;j++)released.push({id:`${i}-${j}`,collection:c,runtime:2.2});});
+const st=(f)=>Object.fromEntries(released.filter((_,k)=>(k*7)%10<f).map(t=>[t.id,"Watched"]));
+renderUsers([{name:"Alice Long-Name Example",email:"alice@example.com",statuses:st(8),joined:new Date(2026,1,3),updated:new Date(2026,11,20)},
+{name:"Bob",email:"bob@example.com",statuses:st(3),joined:new Date(2026,4,9),updated:new Date(2026,10,2)},
+{name:"Cara",email:"cara.verylongemailaddress@example.com",statuses:{},joined:new Date(2026,6,1),updated:null}],released);
+</script></body></html>
