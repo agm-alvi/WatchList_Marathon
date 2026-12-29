@@ -145,8 +145,11 @@ form label { display: grid; gap: 4px; font-weight: 600; }
 .user-categories li { padding: 10px 12px; background: var(--panel); border: 1px solid var(--cell); border-radius: 4px; }
 .user-categories h4 { margin: 0 0 6px; font-family: var(--display); font-stretch: condensed; font-size: 1rem; line-height: 1.15; }
 @media (max-width: 640px) {
-  #users .date:last-child, #users thead th:last-child { display: none; }
+  #users .date { display: none; }
+  #users tbody th { min-width: 150px; }
+  #users .total { width: 45%; min-width: 120px; }
   #users .user-categories td { padding-left: 0; }
+  .user-categories ul { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 }
 
 /* Header buttons and popovers */
