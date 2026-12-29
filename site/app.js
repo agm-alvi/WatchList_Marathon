@@ -23,10 +23,11 @@ const SORTS = {
 };
 
 // Each list has a catalog, a banner on the dashboard linking to #id, and its own address. They share the list page.
+// The name goes in the tab's title. The colors are the tab icon's, and match the banner in style.css.
 const LISTS = [
-  { id: "marvel", catalog: "marvel_catalog.json" },
-  { id: "star-wars", catalog: "star_wars_catalog.json" },
-  { id: "dc", catalog: "dc_catalog.json" },
+  { id: "marvel", name: "Marvel", catalog: "marvel_catalog.json", color: "#c8102e", tick: "#fff" },
+  { id: "star-wars", name: "Star Wars", catalog: "star_wars_catalog.json", color: "#15171c", tick: "#ffc72c" },
+  { id: "dc", name: "DC", catalog: "dc_catalog.json", color: "#0a5bd3", tick: "#fff" },
 ];
 const findList = (id) => LISTS.find((list) => list.id === id);
 
@@ -92,6 +93,7 @@ function closeTracker(message) {
   hideToast();
   $("tracker").hidden = true;
   history.replaceState(null, "", location.pathname + location.search); // The next login starts at the dashboard.
+  labelTab("Log in");
   showLogin(message);
 }
 
@@ -127,13 +129,22 @@ $("logout").onclick = () => backend.logOut().catch((error) => toast(backend.desc
 // ---------- Pages ----------
 
 const PAGES = ["dashboard", "list-page", "friends", "compare", "admin"];
+const PAGE_NAMES = { dashboard: "Dashboard", friends: "Friends", compare: "Compare", admin: "All users" };
+
+/** Sets the browser tab's title, and its icon: a tick in the list's colors, or icon.svg on pages that aren't a list. */
+function labelTab(name, list) {
+  document.title = `${name} | Watchlist Marathon`;
+  $("tab-icon").href = list ? `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="${list.color}"/>`
+    + `<path d="M8 17l6 6 11-14" fill="none" stroke="${list.tick}" stroke-width="4"/></svg>`)}` : "icon.svg";
+}
 
 /** Shows a list, by its id, or another page from PAGES, and puts it in the address, so refreshing and the back button work. */
 function showView(name) {
+  const moved = location.hash !== `#${name}`;
+  if (moved) history.pushState(null, "", `#${name}`); // Before the title changes, or the last page gets the new title in the history.
   displayView(name);
-  if (location.hash === `#${name}`) return;
-  history.pushState(null, "", `#${name}`);
-  scrollTo(0, 0);
+  if (moved) scrollTo(0, 0);
 }
 
 function displayView(name) {
@@ -142,6 +153,7 @@ function displayView(name) {
   if (list && list !== current) openList(list);
   for (const id of PAGES) $(id).hidden = id !== page;
   $("categories").hidden = !list;
+  labelTab(list?.name ?? PAGE_NAMES[name], list);
   if (["dashboard", "list-page", "friends"].includes(page)) $(page).prepend($("verify"));
   $("open-dashboard").ariaCurrent = name === "dashboard" ? "page" : null;
   $("open-friends").ariaCurrent = name === "friends" || name === "compare" ? "page" : null;
