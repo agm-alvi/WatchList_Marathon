@@ -36,6 +36,7 @@ let titles = []; // Titles of the current list.
 let released = []; // The ones that are out.
 let allReleased = []; // Titles that are out, from every list.
 let user = null;
+let guest = false; // Looking at the lists without logging in. Nothing is tracked, and Firestore is not used.
 let stopWatching = () => {};
 let collection = ""; // Selected tab. Empty means all.
 let status = ""; // Selected status filter. Empty means any.
@@ -85,10 +86,19 @@ function saveStatus(title, value, seasonsDone = []) {
 
 // ---------- Logging in and out ----------
 
+/** Turns guest mode on or off. It lasts until the browser tab is closed, so refreshing keeps it. */
+function setGuest(value) {
+  guest = value;
+  $("tracker").classList.toggle("guest", value);
+  if (value) sessionStorage.setItem("guest", "yes");
+  else sessionStorage.removeItem("guest");
+}
+
 function closeTracker(message) {
   stopWatching();
   stopFriends();
   user = null;
+  setGuest(false);
   $("list").replaceChildren();
   hideToast();
   $("tracker").hidden = true;
@@ -100,6 +110,7 @@ function closeTracker(message) {
 function openTracker(profile) {
   stopWatching();
   user = profile;
+  setGuest(false);
   resetLogin();
   resetView();
   $("username").textContent = user.name;
@@ -123,6 +134,23 @@ function openTracker(profile) {
   }, (error) => closeTracker(backend.describeError(error)));
 }
 
+/** Opens the dashboard and the lists for someone who is not logged in. */
+function openGuest() {
+  setGuest(true);
+  resetLogin();
+  resetView();
+  applyStatuses({}); // Someone may have logged out just before.
+  openAddress();
+  render();
+  $("auth").hidden = true;
+  $("tracker").hidden = false;
+}
+
+$("auth-guest").onclick = () => {
+  openGuest();
+  scrollTo(0, 0);
+};
+$("guest-login").onclick = () => closeTracker();
 $("open-password").onclick = () => openPasswordDialog(user.email);
 $("logout").onclick = () => backend.logOut().catch((error) => toast(backend.describeError(error)));
 
@@ -161,9 +189,10 @@ function displayView(name) {
 
 /** Shows the page in the address. Comparing and the user list need data first, so they open the page before them. */
 function openAddress() {
-  if (!user) return;
+  if (!user && !guest) return;
   const name = location.hash.slice(1);
-  displayView(findList(name)?.id ?? { friends: "friends", compare: "friends" }[name] ?? "dashboard");
+  const friendsPage = user && { friends: "friends", compare: "friends" }[name];
+  displayView(findList(name)?.id ?? friendsPage ?? "dashboard");
 }
 
 addEventListener("popstate", openAddress);
@@ -189,11 +218,13 @@ $("menu").onclick = () => $("menu").hidePopover();
 
 // ---------- Dashboard ----------
 
-/** Each banner shows how far the user is, with one square per title. */
+/** Each banner shows how far the user is, with one square per title. Guests see how much there is to watch. */
 function renderBanner({ id, titles }) {
   const group = titles.filter(isReleased);
   const total = sumProgress(group);
-  $(`${id}-total`).textContent = `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
+  $(`${id}-total`).textContent = guest
+    ? `${total.count} titles, ${formatDuration(group.reduce((hours, title) => hours + title.runtime, 0))}`
+    : `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
   $(`${id}-squares`).replaceChildren(...group.map((title) => showProgress(element("i"), title)));
 }
 
@@ -257,7 +288,8 @@ function updateTabs() {
     const group = tab.value ? titles.filter((title) => title.collection === tab.value) : released;
     const total = sumProgress(group);
     tab.ariaPressed = String(tab.value === collection);
-    tab.lastChild.textContent = tab.value === ANNOUNCED ? `${total.count} coming` : `${total.watched} of ${total.count}`;
+    tab.lastChild.textContent = tab.value === ANNOUNCED ? `${total.count} coming`
+      : guest ? `${total.count} ${total.count === 1 ? "title" : "titles"}` : `${total.watched} of ${total.count}`;
   }
 }
 
@@ -417,8 +449,14 @@ function describeTitle(title) {
     describeCompanies(title.companies));
 }
 
-/** A menu that opens under a show, with a checkbox and the length of each season. */
+/** A menu that opens under a show, with a checkbox and the length of each season. Guests get no checkboxes. */
 function renderSeasons(title) {
+  if (guest) {
+    return element("details", { className: "seasons" },
+      element("summary", { textContent: "Season lengths" }),
+      element("div", {}, ...title.seasonMinutes.map((minutes, index) => element("p", {}, `Season ${index + 1}`,
+        element("span", { textContent: formatDuration(minutes / 60) })))));
+  }
   return element("details", { className: "seasons" },
     element("summary", {}, element("span", { className: "season-count" })),
     element("div", { role: "group", ariaLabel: `Seasons of ${title.title}` },
@@ -438,8 +476,15 @@ function markSeason(title, index, watched) {
 
 function renderTitle(title) {
   if (!isReleased(title)) {
-    return element("li", { className: "title announced" }, describeTitle(title),
+    return element("li", { className: "title plain" }, describeTitle(title),
       element("span", { className: "release", textContent: describeRelease(title.release) }));
+  }
+
+  if (guest) {
+    const row = element("li", { className: "title plain" }, describeTitle(title),
+      element("div", { className: "duration", textContent: formatDuration(title.runtime) }));
+    if (title.seasonMinutes) row.querySelector(".name").append(renderSeasons(title));
+    return row; // Not kept in title.row, because there is no progress on it to update.
   }
 
   title.row = element("li", { className: "title" },
@@ -527,7 +572,12 @@ if (!backend.isConfigured) {
     await Promise.all(LISTS.map(async (list) => (list.titles = await loadCatalog(list.catalog))));
     allReleased = LISTS.flatMap((list) => list.titles).filter(isReleased);
     openList(LISTS[0]);
-    backend.onUser((profile, error) => (profile ? openTracker(profile) : closeTracker(error && backend.describeError(error))));
+    $("auth-guest").hidden = false; // Guests need nothing but the titles.
+    backend.onUser((profile, error) => {
+      if (profile) openTracker(profile);
+      else if (!error && sessionStorage.getItem("guest")) openGuest();
+      else closeTracker(error && backend.describeError(error));
+    });
   } catch (error) {
     console.error(error);
     closeTracker("The list of titles could not be loaded. Refresh the page to try again.");

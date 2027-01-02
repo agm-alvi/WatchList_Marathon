@@ -42,6 +42,7 @@
       <button id="auth-submit" class="primary">Log in</button>
       <button id="auth-toggle" type="button" class="link">New here? Create an account</button>
       <button id="auth-reset" type="button" class="link">Forgot password?</button>
+      <button id="auth-guest" type="button" class="secondary" hidden>Continue without login</button>
       <p class="hint">Others can find you by name or email, and friends can see your watchlist. The site admin can see your name, email and watch totals.</p>
     </form>
   </main>
@@ -51,19 +52,20 @@
       <h1>WatchList Marathon</h1>
       <div class="account">
         <button id="open-dashboard" class="page-link">Dashboard</button>
-        <button id="open-friends" class="page-link">Friends</button>
-        <button id="open-notices" class="bell" popovertarget="notices" aria-label="Notifications">
+        <button id="open-friends" class="page-link member-only">Friends</button>
+        <button id="open-notices" class="bell member-only" popovertarget="notices" aria-label="Notifications">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4M12 3v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
           <span id="notice-count" hidden></span>
         </button>
-        <button id="open-menu" class="page-link" popovertarget="menu"><span id="username"></span> <span aria-hidden="true">▾</span></button>
+        <button id="open-menu" class="page-link member-only" popovertarget="menu"><span id="username"></span> <span aria-hidden="true">▾</span></button>
+        <button id="guest-login" class="page-link guest-only">Log in</button>
       </div>
     </header>
 
     <nav id="categories" aria-label="Categories"><div id="tabs"></div></nav>
 
     <main id="dashboard">
-      <h2>Your lists</h2>
+      <h2><span class="member-only">Your lists</span><span class="guest-only">Lists</span></h2>
       <ul id="lists">
         <li>
           <a id="marvel-banner" class="banner" href="#marvel">
@@ -72,7 +74,7 @@
               <span>Films, shows and specials</span>
               <span id="marvel-total" class="banner-total"></span>
             </span>
-            <span id="marvel-squares" class="banner-squares" aria-hidden="true"></span>
+            <span id="marvel-squares" class="banner-squares member-only" aria-hidden="true"></span>
           </a>
         </li>
         <li>
@@ -82,7 +84,7 @@
               <span>Films, shows and specials</span>
               <span id="star-wars-total" class="banner-total"></span>
             </span>
-            <span id="star-wars-squares" class="banner-squares" aria-hidden="true"></span>
+            <span id="star-wars-squares" class="banner-squares member-only" aria-hidden="true"></span>
           </a>
         </li>
         <li>
@@ -92,20 +94,20 @@
               <span>Films, shows and specials</span>
               <span id="dc-total" class="banner-total"></span>
             </span>
-            <span id="dc-squares" class="banner-squares" aria-hidden="true"></span>
+            <span id="dc-squares" class="banner-squares member-only" aria-hidden="true"></span>
           </a>
         </li>
       </ul>
     </main>
 
     <main id="list-page" hidden>
-      <div id="verify" class="notice" hidden>
+      <div id="verify" class="notice member-only" hidden>
         <p>Confirm your email address so friends can find you by it.
           <span id="verify-google-hint">With Google it takes one step, and you then log in with Google instead of your password.</span></p>
         <button id="verify-google" class="small strong">Continue with Google</button>
         <button id="send-verification" class="small">Email me a link</button>
       </div>
-      <section aria-labelledby="summary-title">
+      <section class="member-only" aria-labelledby="summary-title">
         <h2 id="summary-title" class="sr-only">Progress</h2>
         <div id="headline">
           <p><strong id="total-watched"></strong> <span id="total-detail"></span></p>
@@ -117,7 +119,7 @@
         </div>
       </section>
 
-      <section id="next" aria-labelledby="next-title">
+      <section id="next" class="member-only" aria-labelledby="next-title">
         <h2 id="next-title">Up next</h2>
         <ul id="next-list"></ul>
       </section>
@@ -126,7 +128,7 @@
         <h2 id="list-title" class="sr-only">Titles</h2>
         <div class="toolbar">
           <input id="search" type="search" placeholder="Search title, year or company" aria-label="Search title, year or company">
-          <div id="statuses" class="segments" role="group" aria-label="Filter by status"></div>
+          <div id="statuses" class="segments member-only" role="group" aria-label="Filter by status"></div>
           <select id="filter-company" aria-label="Filter by production company"></select>
           <select id="sort" aria-label="Sort titles"></select>
         </div>
@@ -134,7 +136,7 @@
         <p id="empty" hidden><span id="empty-text"></span> <button id="clear-filters" class="link">Show all titles</button></p>
         <p id="duration-note" class="hint">Show lengths are estimates: episodes times typical episode length.</p>
       </section>
-      <p id="running-total" hidden></p>
+      <p id="running-total" class="member-only" hidden></p>
     </main>
 
     <main id="friends" hidden>

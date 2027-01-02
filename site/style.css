@@ -20,6 +20,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Guests, who continued without logging in, only get the lists. */
+#tracker.guest .member-only, #tracker:not(.guest) .guest-only { display: none !important; }
 body {
   margin: 0;
   background: var(--board);
@@ -264,6 +266,7 @@ nav { border-bottom: 2px solid var(--ink); }
   margin: 28px -24px 0; padding: 12px 24px;
   background: var(--board); border-bottom: 1px solid var(--guide);
 }
+.guest .toolbar { grid-template-columns: 1fr 190px 160px; }
 .toolbar input, .toolbar select { width: 100%; min-width: 0; min-height: 44px; }
 .segments { display: flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: var(--panel); }
 .segments button { padding: 4px 12px; border: 0; background: none; font-size: .92rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -284,7 +287,7 @@ nav { border-bottom: 2px solid var(--ink); }
   padding: 10px 0;
   border-bottom: 1px solid var(--guide);
 }
-.title.announced { grid-template-columns: 1fr auto; }
+.title.plain { grid-template-columns: 1fr auto; } /* Nothing to mark: not out yet, or seen by a guest. */
 .name { min-width: 0; overflow-wrap: anywhere; }
 .name b { font-size: 1.05rem; font-weight: 600; }
 .name span { display: block; color: var(--soft); font-size: .88rem; }
@@ -300,10 +303,11 @@ nav { border-bottom: 2px solid var(--ink); }
 .seasons summary:hover { color: var(--red); }
 .seasons summary span { display: inline; color: inherit; font-size: inherit; }
 .seasons div { width: min(320px, 100%); margin: 4px 0 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
-.seasons label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
-.seasons label + label { border-top: 1px solid var(--guide); }
+.seasons :is(label, p) { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; }
+.seasons label { cursor: pointer; }
+.seasons :is(label, p) + :is(label, p) { border-top: 1px solid var(--guide); }
 .seasons label:hover { background: var(--tint); }
-.seasons label span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.seasons :is(label, p) span { margin-left: auto; font-variant-numeric: tabular-nums; }
 .seasons input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--red); }
 
 /* Buttons that mark a title */
@@ -372,7 +376,7 @@ dialog::backdrop { background: rgb(21 23 28 / .5); }
   #next-list li + li { border-top: 1px solid var(--guide); }
   #next-list span { margin: 0; }
   #next-list button { grid-area: 1 / 2 / 3 / 3; margin: 0; padding-inline: 12px; }
-  .toolbar { position: static; grid-template-columns: 1fr 1fr; margin-inline: -16px; padding-inline: 16px; }
+  .toolbar, .guest .toolbar { position: static; grid-template-columns: 1fr 1fr; margin-inline: -16px; padding-inline: 16px; }
   .toolbar input { grid-column: 1 / -1; }
   #statuses { grid-row: auto; }
   .segments button { padding-inline: 4px; font-size: .82rem; }
@@ -381,5 +385,5 @@ dialog::backdrop { background: rgb(21 23 28 / .5); }
   .tick { grid-row: 1 / 3; }
   .duration { grid-column: 3; text-align: right; }
   .progress { grid-column: 3; grid-row: 2; }
-  .title.announced .name { grid-row: auto; grid-column: auto; }
+  .title.plain :is(.name, .duration) { grid-row: auto; grid-column: auto; }
 }

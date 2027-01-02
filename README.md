@@ -11,6 +11,8 @@ The Marvel list is based on `Marvel_Watch_Tracker.xlsx`.
 ## How it works
 
 - After logging in you land on the dashboard, with a banner for each list. Click one to open it.
+- **Continue without login** on the login page opens the dashboard and the lists to browse, with no tracking, friends or
+  comparing. It lasts until the browser tab is closed.
 - Tick a title to mark it Watched, or press Start to mark it In progress.
 - Shows with more than one season have a Seasons menu for ticking them one by one. Ticking the show marks every season.
 - Hours count Watched titles and watched seasons. A started title's square is part yellow, by how much of it is watched,
