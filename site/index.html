@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard | Watchlist Marathon</title>
   <link id="tab-icon" rel="icon" href="icon.svg" type="image/svg+xml">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") ?? ""; } catch { /* Storage is blocked. */ }</script>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" type="module"></script>
 </head>
@@ -15,7 +16,10 @@
       <p>Films, shows and specials. Keep track of what you have watched.</p>
     </div>
     <form id="auth-form">
-      <h2 id="auth-title">Log in</h2>
+      <div class="auth-head">
+        <h2 id="auth-title">Log in</h2>
+        <button type="button" class="theme-toggle link"></button>
+      </div>
       <button id="auth-google" type="button" class="secondary">
         <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -58,6 +62,7 @@
           <span id="notice-count" hidden></span>
         </button>
         <button id="open-menu" class="page-link member-only" popovertarget="menu"><span id="username"></span> <span aria-hidden="true">▾</span></button>
+        <button class="theme-toggle page-link guest-only"></button>
         <button id="guest-login" class="page-link guest-only">Log in</button>
       </div>
     </header>
@@ -197,6 +202,7 @@
 
   <div id="menu" class="popover" popover>
     <button id="open-admin" hidden>All users</button>
+    <button class="theme-toggle"></button>
     <button id="open-password">Change password</button>
     <button id="logout">Log out</button>
   </div>

@@ -3,6 +3,7 @@ import { renderUsers } from "./admin.js";
 import { openPasswordDialog, resetLogin, showLogin } from "./auth.js";
 import * as backend from "./backend.js";
 import { refreshFriends, startFriends, stopFriends } from "./friends.js";
+import { startTheme } from "./theme.js";
 import {
   $, collectionsOf, describeProgress, element, formatDuration, hideToast, isSkipped, placePopover, progress,
   seasonKey, showProgress, sumProgress, toast,
@@ -349,7 +350,7 @@ function showTitle(title) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   title.row.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   title.row.querySelector(".tick").focus({ preventScroll: true });
-  title.row.animate([{ background: "#ffe08a" }, { background: "#ffe08a", offset: .7 }, { background: "transparent" }], 5000);
+  title.row.animate([{ background: "var(--flash)" }, { background: "var(--flash)", offset: .7 }, { background: "transparent" }], 5000);
 }
 
 /** Titles already started come first, then the next ones not watched yet. */
@@ -642,6 +643,8 @@ $("clear-filters").onclick = () => {
 new IntersectionObserver(([entry]) => {
   $("running-total").hidden = entry.isIntersecting;
 }).observe($("headline"));
+
+startTheme();
 
 if (!backend.isConfigured) {
   closeTracker("Firebase isn't set up yet. Add the project's settings to firebase-config.js.");
