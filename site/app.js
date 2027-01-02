@@ -4,8 +4,8 @@ import { openPasswordDialog, resetLogin, showLogin } from "./auth.js";
 import * as backend from "./backend.js";
 import { refreshFriends, startFriends, stopFriends } from "./friends.js";
 import {
-  $, collectionsOf, describeProgress, element, formatDuration, hideToast, placePopover, progress, seasonKey,
-  showProgress, sumProgress, toast,
+  $, collectionsOf, describeProgress, element, formatDuration, hideToast, isSkipped, placePopover, progress,
+  seasonKey, showProgress, sumProgress, toast,
 } from "./ui.js";
 
 const ANNOUNCED = "Announced"; // Not out yet: shown with a release date, left out of totals.
@@ -40,6 +40,7 @@ let guest = false; // Looking at the lists without logging in. Nothing is tracke
 let stopWatching = () => {};
 let collection = ""; // Selected tab. Empty means all.
 let status = ""; // Selected status filter. Empty means any.
+let updateHeads = []; // Each updates the buttons that skip a category on the list page.
 
 // ---------- Catalog ----------
 
@@ -74,14 +75,21 @@ function applyStatuses(statuses) {
   return changed;
 }
 
-/** Seasons are only saved one by one while a show is watched in part. */
-function saveStatus(title, value, seasonsDone = []) {
+/** Seasons are only saved one by one while a show is watched in part, or was when it was skipped. */
+function toStatuses({ title, value, seasonsDone = [] }) {
+  const partial = value === "In progress" || value === "Skipped";
   const statuses = { [title.id]: value };
   for (const index of title.seasonsDone.keys()) {
-    statuses[seasonKey(title, index)] = value === "In progress" && seasonsDone[index] ? "Watched" : "Not watched";
+    statuses[seasonKey(title, index)] = partial && seasonsDone[index] ? "Watched" : "Not watched";
   }
-  backend.saveStatuses(user.uid, statuses)
-    .catch((error) => toast(`${title.title} was not saved. ${backend.describeError(error)}`));
+  return statuses;
+}
+
+/** Saves one or more changes: [{ title, value, seasonsDone }]. */
+function saveChanges(changes) {
+  const what = changes.length === 1 ? `${changes[0].title.title} was` : `${changes.length} titles were`;
+  backend.saveStatuses(user.uid, Object.assign({}, ...changes.map(toStatuses)))
+    .catch((error) => toast(`${what} not saved. ${backend.describeError(error)}`));
 }
 
 // ---------- Logging in and out ----------
@@ -218,14 +226,14 @@ $("menu").onclick = () => $("menu").hidePopover();
 
 // ---------- Dashboard ----------
 
-/** Each banner shows how far the user is, with one square per title. Guests see how much there is to watch. */
+/** Each banner shows how far the user is, with one square per title that isn't skipped. Guests see how much there is to watch. */
 function renderBanner({ id, titles }) {
   const group = titles.filter(isReleased);
   const total = sumProgress(group);
   $(`${id}-total`).textContent = guest
     ? `${total.count} titles, ${formatDuration(group.reduce((hours, title) => hours + title.runtime, 0))}`
-    : `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}`;
-  $(`${id}-squares`).replaceChildren(...group.map((title) => showProgress(element("i"), title)));
+    : total.count ? `${total.watched} of ${total.count} watched, ${formatDuration(total.hours)}` : "All skipped";
+  $(`${id}-squares`).replaceChildren(...group.filter((title) => !isSkipped(title)).map((title) => showProgress(element("i"), title)));
 }
 
 // ---------- List page ----------
@@ -267,6 +275,7 @@ function renderProgress() {
   renderHeadline();
   renderNext();
   renderStatuses();
+  for (const update of updateHeads) update();
 }
 
 function renderTabs() {
@@ -289,13 +298,15 @@ function updateTabs() {
     const total = sumProgress(group);
     tab.ariaPressed = String(tab.value === collection);
     tab.lastChild.textContent = tab.value === ANNOUNCED ? `${total.count} coming`
-      : guest ? `${total.count} ${total.count === 1 ? "title" : "titles"}` : `${total.watched} of ${total.count}`;
+      : guest ? `${total.count} ${total.count === 1 ? "title" : "titles"}`
+      : total.count ? `${total.watched} of ${total.count}` : "All skipped";
   }
 }
 
 function renderHeadline() {
   const announced = collection === ANNOUNCED;
-  const group = (announced ? titles : released).filter(inTab);
+  const all = (announced ? titles : released).filter(inTab);
+  const group = all.filter((title) => !isSkipped(title));
   const total = sumProgress(group);
   $("time").hidden = $("progress-map").hidden = announced;
   if (announced) {
@@ -307,7 +318,9 @@ function renderHeadline() {
 
   const allHours = group.reduce((hours, title) => hours + title.runtime, 0);
   $("total-watched").textContent = `${total.watched} of ${total.count}`;
-  $("total-detail").textContent = `watched (${Math.round((total.watched / total.count) * 100)}%)`;
+  $("total-detail").textContent = "watched"
+    + (total.count ? ` (${Math.round((total.watched / total.count) * 100)}%)` : "")
+    + (all.length > group.length ? `, ${all.length - group.length} skipped` : "");
   $("total-time").textContent = formatDuration(total.hours);
   $("time-detail").textContent = `watched, ${formatDuration(allHours - total.hours)} to go`;
   $("running-total").textContent =
@@ -371,7 +384,9 @@ function renderStatuses() {
   const group = released.filter(inTab);
   const focused = document.activeElement?.closest("#statuses button")?.value;
   $("statuses").hidden = collection === ANNOUNCED;
-  $("statuses").replaceChildren(...["", "Not watched", "In progress", "Watched"].map((value) => element("button", {
+  const values = ["", "Not watched", "In progress", "Watched"];
+  if (status === "Skipped" || group.some(isSkipped)) values.push("Skipped");
+  $("statuses").replaceChildren(...values.map((value) => element("button", {
     type: "button",
     value,
     ariaPressed: String(value === status),
@@ -406,15 +421,58 @@ function renderList() {
     && (!status || title.status === status)
     && `${title.title} ${dateOf(title) ?? ""} ${title.companies.join(" ")}`.toLowerCase().includes(search));
 
+  updateHeads = [];
   $("list").replaceChildren(...collectionsOf(visible).flatMap((name) => {
     const group = sortTitles(visible.filter((title) => title.collection === name));
     return [
-      element("h3", { textContent: name, className: collection ? "sr-only" : "" }),
+      renderHead(name, group),
       element("ul", {}, ...group.map(renderTitle)),
     ];
   }));
   $("empty").hidden = visible.length > 0;
   $("empty-text").textContent = `Nothing matches${collection ? ` in ${collection}` : ""}.`;
+}
+
+/** A category's name, with buttons that skip or bring back the titles listed under it. Started ones are left alone. */
+function renderHead(name, group) {
+  const head = element("div", { className: "list-head" },
+    element("h3", { textContent: name, className: collection ? "sr-only" : "" }));
+  if (guest || name === ANNOUNCED) return head;
+
+  const withStatus = (value) => group.filter((title) => title.status === value);
+  const count = (each) => `${each.length} ${each.length === 1 ? "title" : "titles"}`;
+  const skip = element("button", {
+    type: "button",
+    className: "link",
+    onclick: () => {
+      const each = withStatus("Not watched");
+      save(each.map((title) => ({ title, value: "Skipped" })), `${name}: ${count(each)} skipped`);
+    },
+  });
+  const restore = element("button", {
+    type: "button",
+    className: "link",
+    onclick: () => {
+      const each = withStatus("Skipped");
+      save(each.map(broughtBack), `${name}: ${count(each)} back on your list`);
+    },
+  });
+  const update = () => {
+    const focused = document.activeElement;
+    const [unwatched, skipped] = [withStatus("Not watched").length, withStatus("Skipped").length];
+    skip.textContent = `Skip ${unwatched} not watched`;
+    restore.textContent = `Bring back ${skipped} skipped`;
+    skip.ariaLabel = `${skip.textContent} in ${name}`;
+    restore.ariaLabel = `${restore.textContent} in ${name}`;
+    skip.hidden = !unwatched;
+    restore.hidden = !skipped;
+    if (focused === skip && skip.hidden) restore.focus();
+    if (focused === restore && restore.hidden) skip.focus();
+  };
+  update();
+  updateHeads.push(update);
+  head.append(element("div", {}, skip, restore));
+  return head;
 }
 
 /** Turns "2027-12-17", "2027-10", "2027" or null into words. */
@@ -470,8 +528,8 @@ function markSeason(title, index, watched) {
   const seasonsDone = title.seasonsDone.with(index, watched);
   const value = seasonsDone.every(Boolean) ? "Watched" : seasonsDone.includes(true) ? "In progress" : "Not watched";
   const length = formatDuration(title.seasonMinutes[index] / 60);
-  save(title, value, `${title.title} season ${index + 1}: ${watched ? `watched, ${length} added` : `back to not watched, ${length} removed`}`,
-    seasonsDone);
+  save([{ title, value, seasonsDone }],
+    `${title.title} season ${index + 1}: ${watched ? `watched, ${length} added` : `back to not watched, ${length} removed`}`);
 }
 
 function renderTitle(title) {
@@ -495,11 +553,21 @@ function renderTitle(title) {
       onclick: () => mark(title, title.status === "Watched" ? "Not watched" : "Watched"),
     }),
     describeTitle(title),
+    element("button", {
+      type: "button",
+      className: "skip link",
+      textContent: "Skip",
+      ariaLabel: `Skip ${title.title}`,
+      onclick: () => save([{ title, value: "Skipped", seasonsDone: title.seasonsDone }], `${title.title}: skipped, left out of your totals`),
+    }),
     element("div", { className: "duration" }, formatDuration(title.runtime), element("span")),
     element("button", {
       type: "button",
       className: "progress",
-      onclick: () => mark(title, title.status === "In progress" ? "Not watched" : "In progress"),
+      onclick: () => {
+        if (isSkipped(title)) save([broughtBack(title)], `${title.title}: back on your list`);
+        else mark(title, title.status === "In progress" ? "Not watched" : "In progress");
+      },
     }));
   if (title.seasonMinutes) title.row.querySelector(".name").append(renderSeasons(title));
   updateRow(title);
@@ -510,14 +578,19 @@ function updateRow(title) {
   showProgress(title.row, title);
   title.row.querySelector(".tick").ariaPressed = String(title.status === "Watched");
   const started = title.status === "In progress";
+  const skipped = isSkipped(title);
   const button = title.row.querySelector(".progress");
-  button.textContent = started ? "In progress" : "Start";
-  button.ariaLabel = started ? `In progress: ${title.title}. Set back to not watched` : `Start ${title.title}`;
+  button.textContent = skipped ? "Bring back" : started ? "In progress" : "Start";
+  button.ariaLabel = skipped ? `Bring back ${title.title}`
+    : started ? `In progress: ${title.title}. Set back to not watched` : `Start ${title.title}`;
+  // The Skip button disappears, so keyboard users carry on from the one that undoes it.
+  if (skipped && document.activeElement === title.row.querySelector(".skip")) button.focus();
 
   // Once a season is ticked, the seasons decide whether the show is in progress.
   const partial = started && title.hours > 0;
   title.row.toggleAttribute("data-partial", partial);
-  title.row.querySelector(".duration span").textContent = partial ? `${formatDuration(title.hours)} watched` : "";
+  title.row.querySelector(".duration span").textContent = skipped ? "Skipped"
+    : partial ? `${formatDuration(title.hours)} watched` : "";
   if (!title.seasonMinutes) return;
   const done = title.seasonsDone.filter(Boolean).length;
   title.row.querySelector(".season-count").textContent = `Seasons: ${done} of ${title.seasonsDone.length} watched`;
@@ -526,20 +599,25 @@ function updateRow(title) {
 
 /** Marks a whole title. */
 function mark(title, value) {
+  const counted = isSkipped(title) ? 0 : title.hours;
   const messages = {
-    "Watched": `${title.title}: watched, ${formatDuration(title.runtime - title.hours)} added`,
+    "Watched": `${title.title}: watched, ${formatDuration(title.runtime - counted)} added`,
     "In progress": `${title.title}: in progress`,
     "Not watched": `${title.title}: back to not watched`,
   };
-  save(title, value, messages[value]);
+  save([{ title, value }], messages[value]);
 }
 
-/** Saves a new status and offers to undo it. */
-function save(title, value, message, seasonsDone) {
-  const previous = [title.status, title.seasonsDone];
-  saveStatus(title, value, seasonsDone);
+/** The change that takes a title off the skipped ones, with the seasons watched before it was skipped. */
+const broughtBack = (title) =>
+  ({ title, value: title.seasonsDone.includes(true) ? "In progress" : "Not watched", seasonsDone: title.seasonsDone });
+
+/** Saves new statuses and offers to undo them. */
+function save(changes, message) {
+  const previous = changes.map(({ title }) => ({ title, value: title.status, seasonsDone: title.seasonsDone }));
+  saveChanges(changes);
   const offline = navigator.onLine ? "" : ". You are offline, so it will sync later";
-  toast(message + offline, () => saveStatus(title, ...previous));
+  toast(message + offline, () => saveChanges(previous));
 }
 
 function resetView() {

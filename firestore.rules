@@ -40,7 +40,7 @@ service cloud.firestore {
         && user.get('email', request.auth.token.email) == request.auth.token.email
         && user.updated == request.time
         && user.statuses is map && user.statuses.size() <= 1000
-        && user.statuses.values().hasOnly(['Watched', 'In progress'])
+        && user.statuses.values().hasOnly(['Watched', 'In progress', 'Skipped'])
         && user.get('finished', {}) is map && user.get('finished', {}).size() <= 1000;
     }
 

@@ -175,6 +175,7 @@
       <p id="compare-loading" hidden>Loading their watchlist</p>
       <div id="compare-body">
       <table id="compare-totals"></table>
+      <p class="hint">Titles someone skipped don't count towards their total.</p>
       <div class="compare-tools">
         <div id="compare-filters" class="segments" role="group" aria-label="Filter titles"></div>
         <select id="compare-category" aria-label="Category"></select>
@@ -190,7 +191,7 @@
       <div class="table-scroll" tabindex="0" role="region" aria-label="Users and watch hours">
         <table id="users"></table>
       </div>
-      <p class="hint">Select a user to see their time in each category. Amounts show time watched, then titles watched out of the total. Show lengths are estimates.</p>
+      <p class="hint">Select a user to see their time in each category. Amounts show time watched, then titles watched out of the total, without the ones they skipped. Show lengths are estimates.</p>
     </main>
   </div>
 

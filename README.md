@@ -15,6 +15,8 @@ The Marvel list is based on `Marvel_Watch_Tracker.xlsx`.
   comparing. It lasts until the browser tab is closed.
 - Tick a title to mark it Watched, or press Start to mark it In progress.
 - Shows with more than one season have a Seasons menu for ticking them one by one. Ticking the show marks every season.
+- Press Skip on a title you don't plan to watch, or skip everything not watched in a category at once. Skipped titles are
+  left out of your totals, the squares and Up next, and can be brought back at any time.
 - Hours count Watched titles and watched seasons. A started title's square is part yellow, by how much of it is watched,
   and part blue. If nothing is finished yet, it is drawn as halfway through the film or the first season.
 - Your list is private to you and your friends. Admins can also see everyone's name, email and totals.

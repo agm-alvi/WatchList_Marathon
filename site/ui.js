@@ -28,8 +28,9 @@ export function progress(title, statuses) {
   const saved = statuses[title.id] ?? "Not watched";
   const lengths = title.seasonMinutes ?? [];
   const seasonsDone = lengths.map((_, index) => saved === "Watched" || statuses[seasonKey(title, index)] === "Watched");
-  const finished = saved === "Watched" || (seasonsDone.length > 0 && seasonsDone.every(Boolean));
-  const status = finished ? "Watched" : seasonsDone.includes(true) ? "In progress" : saved;
+  const skipped = saved === "Skipped"; // Its watched seasons are remembered for when it is brought back.
+  const finished = saved === "Watched" || (!skipped && seasonsDone.length > 0 && seasonsDone.every(Boolean));
+  const status = finished ? "Watched" : !skipped && seasonsDone.includes(true) ? "In progress" : saved;
   const hours = finished ? title.runtime : lengths.reduce((sum, minutes, index) => sum + (seasonsDone[index] ? minutes : 0), 0) / 60;
   // Started but nothing finished: drawn as halfway through the film or the first season.
   const reached = status === "In progress" && !hours ? (lengths.length ? lengths[0] / 60 : title.runtime) / 2 : hours;
@@ -42,12 +43,17 @@ export function describeProgress({ status, seasonsDone }) {
   return status === "In progress" && done ? `${status}, ${done} of ${seasonsDone.length} seasons` : status;
 }
 
-/** Adds up progress: how many titles are finished, and their hours, including single seasons. */
-export const sumProgress = (each) => ({
-  count: each.length,
-  watched: each.filter(({ status }) => status === "Watched").length,
-  hours: each.reduce((sum, { hours }) => sum + (hours ?? 0), 0),
-});
+export const isSkipped = ({ status }) => status === "Skipped";
+
+/** Adds up progress: how many titles are finished, and their hours, including single seasons. Skipped ones are left out. */
+export function sumProgress(each) {
+  const wanted = each.filter((one) => !isSkipped(one));
+  return {
+    count: wanted.length,
+    watched: wanted.filter(({ status }) => status === "Watched").length,
+    hours: wanted.reduce((sum, { hours }) => sum + (hours ?? 0), 0),
+  };
+}
 
 /** Adds up how far a person got with a group of titles, from their saved statuses. */
 export const measure = (group, statuses) => sumProgress(group.map((title) => progress(title, statuses)));

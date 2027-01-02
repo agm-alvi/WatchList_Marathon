@@ -1,10 +1,11 @@
 /**
  * Everything that talks to Firebase. firestore.rules decides who can read and write what.
  *
- * users/{uid}         A watchlist, readable by friends. "statuses" maps title ids to "Watched" or "In progress";
- *                     titles missing from it are not watched. "finished" maps title ids to when they were finished.
+ * users/{uid}         A watchlist, readable by friends. "statuses" maps title ids to "Watched", "In progress" or
+ *                     "Skipped"; titles missing from it are not watched. "finished" maps title ids to when they were finished.
  *                     A show watched in part is "In progress", and each watched season has its own entry, such as
  *                     "loki-2021-season-1": "Watched". A show watched in full has no season entries.
+ *                     A skipped show keeps the ones it had.
  * profiles/{uid}      Name and search terms, for finding people by name.
  * emails/{email}      Finds one person by exact email address.
  * friendships/{a_b}   A friend request, or a friendship once accepted.
